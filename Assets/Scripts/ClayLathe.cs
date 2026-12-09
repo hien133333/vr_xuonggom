@@ -151,6 +151,20 @@ public class ClayLathe : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Dùng để kiểm tra lỗi: khoảng cách (mét) từ một điểm tới bề mặt đất ở cùng độ cao.
+    /// Trả về -1 nếu điểm nằm cao hơn miệng hoặc thấp hơn đáy khối đất.
+    /// </summary>
+    public float SurfaceDistance(Vector3 worldPoint)
+    {
+        Vector3 p = transform.InverseTransformPoint(worldPoint);
+        float fi = p.y / height * (rings - 1);
+        if (fi < -1f || fi > rings) return -1f;
+        int nearest = Mathf.Clamp(Mathf.RoundToInt(fi), 0, rings - 1);
+        float dist = new Vector2(p.x, p.z).magnitude;
+        return Mathf.Abs(dist - radii[nearest]);
+    }
+
     void Smooth(float k)
     {
         if (smoothing <= 0f) return;

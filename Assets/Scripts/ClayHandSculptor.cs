@@ -25,6 +25,11 @@ public class ClayHandSculptor : MonoBehaviour
     [Tooltip("Một quả cầu nhỏ ở đầu ngón tay, hiện lên khi đang chạm đất")]
     public GameObject touchIndicator;
 
+    [Header("Kiểm tra lỗi")]
+    [Tooltip("In trạng thái ra Console mỗi 0,5 giây để biết vì sao chưa vuốt được")]
+    public bool debugLog = false;
+    float nextLog;
+
     public bool IsTouching { get; private set; }
 
     void OnEnable()
@@ -52,5 +57,21 @@ public class ClayHandSculptor : MonoBehaviour
 
         if (touchIndicator != null && touchIndicator.activeSelf != IsTouching)
             touchIndicator.SetActive(IsTouching);
+
+        if (debugLog && Time.time >= nextLog)
+        {
+            nextLog = Time.time + 0.5f;
+            string kc = "—";
+            if (clay != null)
+            {
+                float d = clay.SurfaceDistance(tip.position);
+                kc = d < 0f ? "tay cao/thấp hơn khối đất" : d.ToString("0.000") + " m (cần ≤ " + clay.touchRange + ")";
+            }
+            Debug.Log($"[{name}] Wheel: {(wheel != null ? "có" : "THIẾU")} | " +
+                      $"Tìm thấy đất: {(clay != null ? "có" : "KHÔNG")} | " +
+                      $"Bàn đang quay: {(wheel != null && wheel.IsSpinning ? "có" : "KHÔNG")} | " +
+                      $"Nút: {(pressed ? "đang giữ" : "KHÔNG")} | " +
+                      $"Cách bề mặt: {kc} | Đang vuốt: {IsTouching}");
+        }
     }
 }
