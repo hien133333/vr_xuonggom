@@ -1,0 +1,56 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.XR;
+
+/// <summary>
+/// Gắn lên MỖI tay (Left/Right Controller trong XR Origin).
+/// Khi bàn đang quay + giữ cò (trigger) + tay chạm bề mặt đất -> vuốt gốm, kèm rung tay cầm.
+/// Dùng cò thay vì nút grip để không vô tình nhấc khối đất ra khỏi bàn.
+/// </summary>
+public class ClayHandSculptor : MonoBehaviour
+{
+    [Tooltip("Điểm chạm (đầu ngón tay). Để trống thì dùng vị trí tay cầm.")]
+    public Transform fingerTip;
+    public WheelSpin wheel;
+
+    [Tooltip("Action đọc lực bóp cò, ví dụ XRI Right Interaction/Activate Value")]
+    public InputActionProperty sculptAction;
+    public bool requireButton = true;
+
+    [Header("Rung tay cầm")]
+    public XRNode hand = XRNode.RightHand;
+    [Range(0f, 1f)] public float hapticAmplitude = 0.25f;
+
+    [Header("Hiển thị (tùy chọn)")]
+    [Tooltip("Một quả cầu nhỏ ở đầu ngón tay, hiện lên khi đang chạm đất")]
+    public GameObject touchIndicator;
+
+    public bool IsTouching { get; private set; }
+
+    void OnEnable()
+    {
+        if (sculptAction.action != null) sculptAction.action.Enable();
+    }
+
+    void Update()
+    {
+        Transform tip = fingerTip != null ? fingerTip : transform;
+        ClayLathe clay = wheel != null ? wheel.CurrentClay : null;
+
+        bool pressed = !requireButton ||
+                       (sculptAction.action != null && sculptAction.action.ReadValue<float>() > 0.5f);
+
+        IsTouching = false;
+        if (clay != null && pressed && wheel.IsSpinning)
+            IsTouching = clay.Sculpt(tip.position, Time.deltaTime);
+
+        if (IsTouching)
+        {
+            var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(hand);
+            if (device.isValid) device.SendHapticImpulse(0u, hapticAmplitude, 0.05f);
+        }
+
+        if (touchIndicator != null && touchIndicator.activeSelf != IsTouching)
+            touchIndicator.SetActive(IsTouching);
+    }
+}
