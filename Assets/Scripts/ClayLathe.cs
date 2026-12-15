@@ -14,7 +14,17 @@ public class ClayLathe : MonoBehaviour
     public float height = 0.22f;
     public float startRadius = 0.06f;
     public float minRadius = 0.012f;
-    public float maxRadius = 0.14f;
+    public float maxRadius = 0.09f;
+
+    [Header("Ngẫu nhiên khi bắt đầu")]
+    [Tooltip("Mỗi lần chơi, khối đất có kích thước và độ méo khác nhau")]
+    public bool randomize = true;
+    [Tooltip("Khoảng bán kính ban đầu (mét): nhỏ nhất, lớn nhất")]
+    public Vector2 radiusRange = new Vector2(0.035f, 0.05f);
+    [Tooltip("Khoảng chiều cao ban đầu (mét): nhỏ nhất, lớn nhất")]
+    public Vector2 heightRange = new Vector2(0.12f, 0.18f);
+    [Range(0f, 0.2f), Tooltip("Độ méo, lồi lõm tự nhiên của cục đất (0 = trụ tròn đều)")]
+    public float lumpiness = 0.06f;
 
     [Header("Vuốt gốm")]
     [Tooltip("Tay cách bề mặt bao nhiêu mét thì tính là đang chạm")]
@@ -44,7 +54,13 @@ public class ClayLathe : MonoBehaviour
     {
         radii = new float[rings];
         tmp = new float[rings];
-        for (int i = 0; i < rings; i++) radii[i] = startRadius;
+        if (randomize)
+        {
+            startRadius = Random.Range(radiusRange.x, radiusRange.y);
+            height = Random.Range(heightRange.x, heightRange.y);
+        }
+        FillStartShape();
+        FitCollider();
 
         mesh = new Mesh { name = "ClayMesh" };
         mesh.MarkDynamic();
@@ -190,7 +206,35 @@ public class ClayLathe : MonoBehaviour
     public void ResetShape()
     {
         locked = false;
-        for (int i = 0; i < rings; i++) radii[i] = startRadius;
+        FillStartShape();
         dirty = true;
+    }
+
+    /// <summary>Khối đất ban đầu: trụ tròn hơi méo, lồi lõm ngẫu nhiên như đất nặn tay.</summary>
+    void FillStartShape()
+    {
+        for (int i = 0; i < rings; i++)
+            radii[i] = startRadius * (1f + Random.Range(-lumpiness, lumpiness));
+        // làm mượt 3 lần để chỗ lồi lõm mềm mại, không bị gai
+        for (int pass = 0; pass < 3; pass++)
+        {
+            System.Array.Copy(radii, tmp, rings);
+            for (int j = 1; j < rings - 1; j++)
+                radii[j] = (tmp[j - 1] + tmp[j] * 2f + tmp[j + 1]) / 4f;
+        }
+        // đáy và miệng hơi thu vào cho giống cục đất thật
+        radii[0] *= 0.92f;
+        radii[rings - 1] *= 0.9f;
+    }
+
+    /// <summary>Chỉnh Capsule Collider cho vừa với kích thước đất vừa chọn ngẫu nhiên.</summary>
+    void FitCollider()
+    {
+        var cap = GetComponent<CapsuleCollider>();
+        if (cap == null) return;
+        cap.direction = 1;                                  // trục Y
+        cap.radius = startRadius;
+        cap.height = Mathf.Max(height, startRadius * 2f);
+        cap.center = new Vector3(0f, height * 0.5f, 0f);
     }
 }
