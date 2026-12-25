@@ -56,7 +56,7 @@ public class WheelSpin : MonoBehaviour
 
         // rpm -> độ/giây: rpm * 360 / 60 = rpm * 6
         if (platter != null)
-            platter.Rotate(0f, CurrentRpm * 6f * Time.deltaTime, 0f, Space.Self);
+            platter.Rotate(0f, CurrentRpm * 6f * Time.deltaTime, 0f, Space.World);   // quanh trục đứng, kể cả khi mô hình có góc xoay gốc
 
         UpdateAudio();
         FindClay();
