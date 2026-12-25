@@ -8,7 +8,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
 /// Bước 1.1: cầm xẻng xúc đất thô, đổ vào bể đánh. Gắn lên SM_Xeng.
-/// Lưỡi xẻng chạm đống đất -> có đất trên xẻng. Đưa lưỡi xẻng lên trên bể -> đất rơi xuống bể.
+/// Đưa lưỡi xẻng tới gần đống đất -> có đất trên xẻng. Đưa lưỡi xẻng lên trên bể -> đất rơi xuống bể.
 /// Thả tay ra thì xẻng tự về chỗ cũ.
 /// </summary>
 [RequireComponent(typeof(XRGrabInteractable))]
@@ -25,6 +25,8 @@ public class XucDat : MonoBehaviour
     [Header("Luật chơi")]
     [Tooltip("Đổ đủ bao nhiêu xẻng thì xong")]
     public int soXengCan = 3;
+    [Tooltip("Lưỡi xẻng cách mép đống đất bao nhiêu mét thì xúc được. Càng lớn càng dễ")]
+    public float tamXuc = 0.3f;
     [Tooltip("Việc sẽ làm khi đổ đủ, ví dụ mở bước khuấy")]
     public UnityEvent khiXong;
 
@@ -38,6 +40,7 @@ public class XucDat : MonoBehaviour
     Vector3 viTriGoc;
     Quaternion gocXoayGoc;
     Coroutine dangVe;
+    float lucCam;                           // cầm xẻng lúc mấy giây
 
     // Chạy một lần lúc gắn script vào xẻng: tự chỉnh các ô và tự tìm ba món theo tên.
     void Reset()
@@ -88,9 +91,11 @@ public class XucDat : MonoBehaviour
     void KhiCam(SelectEnterEventArgs args)
     {
         tay = args.interactorObject;
+        lucCam = Time.time;
         if (dangVe != null) StopCoroutine(dangVe);
         nguoiChoi = tay.transform.GetComponentInParent<CharacterController>();
         ChoXuyenNguoi(true);                // không để xẻng đang cầm cản bước chân
+        Debug.Log("Đã cầm xẻng");
     }
 
     void KhiTha(SelectExitEventArgs args)
@@ -109,7 +114,7 @@ public class XucDat : MonoBehaviour
         if (tay == null || DaXong || dongDat == null || datTrenXeng == null || matBe == null) return;
 
         Vector3 luoi = DiemLuoi();
-        if (!DangCoDat && ChamDongDat(luoi)) Xuc(luoi);
+        if (!DangCoDat && Time.time - lucCam > 0.6f && ChamDongDat(luoi)) Xuc(luoi);   // chờ xẻng bay về tay xong
         else if (DangCoDat && TrenBe(luoi)) StartCoroutine(Do());
     }
 
@@ -123,13 +128,14 @@ public class XucDat : MonoBehaviour
     bool ChamDongDat(Vector3 luoi)
     {
         Bounds vung = dongDat.GetComponent<Renderer>().bounds;
-        vung.Expand(0.1f);
+        vung.Expand(new Vector3(tamXuc * 2f, 0.9f, tamXuc * 2f));       // nới rộng ra xung quanh và lên cao 45 cm
         return vung.Contains(luoi);
     }
 
     bool TrenBe(Vector3 luoi)
     {
         Bounds be = matBe.GetComponent<Renderer>().bounds;
+        be.Expand(new Vector3(0.6f, 0f, 0.4f));                         // lệch ra mép bể một chút vẫn tính
         return luoi.x > be.min.x && luoi.x < be.max.x && luoi.z > be.min.z && luoi.z < be.max.z
             && luoi.y > be.max.y && luoi.y < be.max.y + 1.2f;
     }
@@ -148,6 +154,7 @@ public class XucDat : MonoBehaviour
         datTrenXeng.gameObject.SetActive(true);
         dongDat.localScale *= 0.9f;                                     // đống đất vơi đi một chút
         Rung(0.5f, 0.12f);
+        Debug.Log("Đã xúc đất, giờ nhấc lên và đưa tới bể");
     }
 
     IEnumerator Do()
@@ -159,12 +166,15 @@ public class XucDat : MonoBehaviour
 
         // Đất rời khỏi xẻng rồi rơi xuống mặt nước.
         datTrenXeng.SetParent(null, true);
-        float dich = matBe.GetComponent<Renderer>().bounds.max.y - 0.05f;
+        Vector3 giuaBe = matBe.GetComponent<Renderer>().bounds.center;
+        float dich = giuaBe.y - 0.05f;
         float tocDo = 0f;
         while (datTrenXeng.position.y > dich)
         {
             tocDo += 9.81f * Time.deltaTime;
-            datTrenXeng.position += Vector3.down * tocDo * Time.deltaTime;
+            Vector3 p = datTrenXeng.position;
+            p = Vector3.MoveTowards(p, new Vector3(giuaBe.x, p.y, giuaBe.z), 2f * Time.deltaTime);   // rơi lệch vào giữa bể
+            datTrenXeng.position = p + Vector3.down * tocDo * Time.deltaTime;
             yield return null;
         }
         if (!DangCoDat) datTrenXeng.gameObject.SetActive(false);
