@@ -8,7 +8,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
 /// Bước 1.1: cầm xẻng xúc đất thô, đổ vào bể đánh. Gắn lên SM_Xeng.
-/// Đưa lưỡi xẻng tới gần đống đất -> có đất trên xẻng. Đưa lưỡi xẻng lên trên bể -> đất rơi xuống bể.
+/// Đưa lưỡi xẻng tới gần đống đất -> có đất trên xẻng. Đưa xẻng tới gần bể -> đất được hất vào bể.
 /// Thả tay ra thì xẻng tự về chỗ cũ.
 /// </summary>
 [RequireComponent(typeof(XRGrabInteractable))]
@@ -27,6 +27,8 @@ public class XucDat : MonoBehaviour
     public int soXengCan = 3;
     [Tooltip("Lưỡi xẻng cách mép đống đất bao nhiêu mét thì xúc được. Càng lớn càng dễ")]
     public float tamXuc = 0.3f;
+    [Tooltip("Lưỡi xẻng cách mặt nước bao nhiêu mét (tính ngang) thì đổ được. Càng lớn càng dễ")]
+    public float tamDo = 0.35f;
     [Tooltip("Việc sẽ làm khi đổ đủ, ví dụ mở bước khuấy")]
     public UnityEvent khiXong;
 
@@ -40,7 +42,9 @@ public class XucDat : MonoBehaviour
     Vector3 viTriGoc;
     Quaternion gocXoayGoc;
     Coroutine dangVe;
-    float lucCam;                           // cầm xẻng lúc mấy giây
+    float lucCam, lucXuc;                   // cầm xẻng, xúc đất lúc mấy giây
+    bool dangDo;                            // đất đang bay vào bể
+    Bounds vungXuc;                         // vùng quanh đống đất, xúc được trong vùng này
 
     // Chạy một lần lúc gắn script vào xẻng: tự chỉnh các ô và tự tìm ba món theo tên.
     void Reset()
@@ -74,6 +78,9 @@ public class XucDat : MonoBehaviour
         viTriGoc = transform.position;
         gocXoayGoc = transform.rotation;
         if (datTrenXeng != null) datTrenXeng.gameObject.SetActive(false);
+        if (dongDat == null) return;
+        vungXuc = dongDat.GetComponent<Renderer>().bounds;              // đo lúc đống đất còn đầy, đất vơi vẫn dễ xúc
+        vungXuc.Expand(new Vector3(tamXuc * 2f, 0.9f, tamXuc * 2f));    // nới rộng ra xung quanh và lên cao 45 cm
     }
 
     void OnEnable()
@@ -114,8 +121,8 @@ public class XucDat : MonoBehaviour
         if (tay == null || DaXong || dongDat == null || datTrenXeng == null || matBe == null) return;
 
         Vector3 luoi = DiemLuoi();
-        if (!DangCoDat && Time.time - lucCam > 0.6f && ChamDongDat(luoi)) Xuc(luoi);   // chờ xẻng bay về tay xong
-        else if (DangCoDat && TrenBe(luoi)) StartCoroutine(Do());
+        if (!DangCoDat && !dangDo && Time.time - lucCam > 0.6f && ChamDongDat(luoi)) Xuc(luoi);   // chờ xẻng bay về tay xong
+        else if (DangCoDat && Time.time - lucXuc > 0.5f && GanBe(luoi)) StartCoroutine(Do());
     }
 
     /// <summary>Điểm giữa lưỡi xẻng, tính theo mét trong scene.</summary>
@@ -127,22 +134,21 @@ public class XucDat : MonoBehaviour
 
     bool ChamDongDat(Vector3 luoi)
     {
-        Bounds vung = dongDat.GetComponent<Renderer>().bounds;
-        vung.Expand(new Vector3(tamXuc * 2f, 0.9f, tamXuc * 2f));       // nới rộng ra xung quanh và lên cao 45 cm
-        return vung.Contains(luoi);
+        return vungXuc.Contains(luoi) && !GanBe(luoi);                  // đang ở sát bể thì phải lùi lại mới xúc tiếp
     }
 
-    bool TrenBe(Vector3 luoi)
+    bool GanBe(Vector3 luoi)
     {
         Bounds be = matBe.GetComponent<Renderer>().bounds;
-        be.Expand(new Vector3(0.6f, 0f, 0.4f));                         // lệch ra mép bể một chút vẫn tính
+        be.Expand(new Vector3(tamDo * 2f, 0f, tamDo * 2f));             // tới gần bể là đổ được, không cần nhấc cao
         return luoi.x > be.min.x && luoi.x < be.max.x && luoi.z > be.min.z && luoi.z < be.max.z
-            && luoi.y > be.max.y && luoi.y < be.max.y + 1.2f;
+            && luoi.y > be.max.y - 0.7f && luoi.y < be.max.y + 1.2f;
     }
 
     void Xuc(Vector3 luoi)
     {
         DangCoDat = true;
+        lucXuc = Time.time;
         Vector3 matLuoi = transform.TransformDirection(Vector3.up);     // hướng vuông góc với lưỡi xẻng
         Camera mat = Camera.main;
         Vector3 huongMat = mat != null ? mat.transform.position - luoi : Vector3.up;
@@ -154,31 +160,32 @@ public class XucDat : MonoBehaviour
         datTrenXeng.gameObject.SetActive(true);
         dongDat.localScale *= 0.9f;                                     // đống đất vơi đi một chút
         Rung(0.5f, 0.12f);
-        Debug.Log("Đã xúc đất, giờ nhấc lên và đưa tới bể");
+        Debug.Log("Đã xúc đất, giờ đưa tới gần bể");
     }
 
     IEnumerator Do()
     {
         DangCoDat = false;
-        SoXengDaDo++;
+        dangDo = true;
         Rung(0.3f, 0.08f);
-        Debug.Log("Đã đổ " + SoXengDaDo + "/" + soXengCan + " xẻng đất vào bể");
 
-        // Đất rời khỏi xẻng rồi rơi xuống mặt nước.
+        // Đất rời khỏi xẻng, bay vòng qua thành bể rồi rơi xuống giữa mặt nước, trong 0,6 giây.
         datTrenXeng.SetParent(null, true);
-        Vector3 giuaBe = matBe.GetComponent<Renderer>().bounds.center;
-        float dich = giuaBe.y - 0.05f;
-        float tocDo = 0f;
-        while (datTrenXeng.position.y > dich)
+        Vector3 tu = datTrenXeng.position;
+        Vector3 den = matBe.GetComponent<Renderer>().bounds.center;
+        float dinh = Mathf.Max(tu.y, den.y + 0.35f) + 0.1f;             // chỗ cao nhất, qua khỏi thành bể
+        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.6f)
         {
-            tocDo += 9.81f * Time.deltaTime;
-            Vector3 p = datTrenXeng.position;
-            p = Vector3.MoveTowards(p, new Vector3(giuaBe.x, p.y, giuaBe.z), 2f * Time.deltaTime);   // rơi lệch vào giữa bể
-            datTrenXeng.position = p + Vector3.down * tocDo * Time.deltaTime;
+            Vector3 p = Vector3.Lerp(tu, den, t);
+            p.y = Mathf.Lerp(Mathf.Lerp(tu.y, dinh * 2f - (tu.y + den.y) * 0.5f, t), Mathf.Lerp(dinh * 2f - (tu.y + den.y) * 0.5f, den.y, t), t);
+            datTrenXeng.position = p;
             yield return null;
         }
-        if (!DangCoDat) datTrenXeng.gameObject.SetActive(false);
+        datTrenXeng.gameObject.SetActive(false);
         matBe.position += Vector3.up * 0.01f;                           // nước dâng lên 1 cm
+        dangDo = false;
+        SoXengDaDo++;
+        Debug.Log("Đã đổ " + SoXengDaDo + "/" + soXengCan + " xẻng đất vào bể");
 
         if (SoXengDaDo == soXengCan)
         {

@@ -1,0 +1,37 @@
+using TMPro;
+using UnityEngine;
+
+/// <summary>
+/// Dòng chữ hướng dẫn nổi trong không gian, luôn quay mặt về người chơi.
+/// Không phải gắn tay: script khác gọi BangChu.Tao(...) để tạo rồi gọi Viet(...) để đổi chữ.
+/// </summary>
+public class BangChu : MonoBehaviour
+{
+    TextMeshPro chu;
+
+    public static BangChu Tao(string ten, Vector3 viTri)
+    {
+        var bang = new GameObject(ten).AddComponent<BangChu>();
+        bang.transform.position = viTri;
+        bang.chu = bang.gameObject.AddComponent<TextMeshPro>();
+        bang.chu.rectTransform.sizeDelta = new Vector2(1.8f, 0.4f);
+        bang.chu.fontSize = 1.1f;
+        bang.chu.alignment = TextAlignmentOptions.Center;
+        bang.chu.text = "";
+        return bang;
+    }
+
+    public void Viet(string noiDung)
+    {
+        chu.text = noiDung;
+    }
+
+    void LateUpdate()
+    {
+        Camera mat = Camera.main;
+        if (mat == null) return;
+        Vector3 nhin = transform.position - mat.transform.position;
+        nhin.y = 0f;
+        if (nhin.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(nhin);
+    }
+}
