@@ -47,7 +47,15 @@ public class ClayHandSculptor : MonoBehaviour
 
         IsTouching = false;
         if (clay != null && pressed && wheel.IsSpinning)
-            IsTouching = clay.Sculpt(tip.position, Time.deltaTime);
+        {
+            if (clay.IsPressingTop(tip.position))
+            {
+                clay.Open(Time.deltaTime);          // ấn vào giữa đỉnh: mở lòng bình
+                IsTouching = true;
+            }
+            else
+                IsTouching = clay.Sculpt(tip.position, Time.deltaTime);
+        }
 
         if (IsTouching)
         {
@@ -65,7 +73,13 @@ public class ClayHandSculptor : MonoBehaviour
             if (clay != null)
             {
                 float d = clay.SurfaceDistance(tip.position);
-                kc = d < 0f ? "tay cao/thấp hơn khối đất" : d.ToString("0.000") + " m (cần ≤ " + clay.touchRange + ")";
+                float day = clay.transform.position.y;
+                float mieng = day + clay.height;
+                string caoDo = $" [tay cao {tip.position.y:0.00} m, đất từ {day:0.00} đến {mieng:0.00} m]";
+                if (d < 0f)
+                    kc = (tip.position.y > mieng ? "tay CAO hơn miệng đất" : "tay THẤP hơn đáy đất") + caoDo;
+                else
+                    kc = d.ToString("0.000") + " m (cần ≤ " + clay.touchRange + ")" + caoDo;
             }
             Debug.Log($"[{name}] Wheel: {(wheel != null ? "có" : "THIẾU")} | " +
                       $"Tìm thấy đất: {(clay != null ? "có" : "KHÔNG")} | " +

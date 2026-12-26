@@ -35,6 +35,9 @@ public class ClayShapeGuide : MonoBehaviour
     public float[] target;              // 24 bán kính mẫu (mét)
     public float Percent { get; private set; }
     public int MatchedRings { get; private set; }
+    /// <summary>Gợi ý vùng cần sửa (đáy / thân / miệng, bóp vào hay kéo ra).</summary>
+    public string Hint { get; private set; } = "";
+    public string OrderName => order == Order.BinhHoa ? "Bình hoa" : order == Order.Bat ? "Bát" : "Chum";
 
     static readonly Color Green = new Color(0.39f, 0.6f, 0.13f);
     static readonly Color Yellow = new Color(0.94f, 0.62f, 0.15f);
@@ -101,11 +104,11 @@ public class ClayShapeGuide : MonoBehaviour
             lr.receiveShadows = false;
             mats[i] = new Material(baseMat);
             lr.sharedMaterial = mats[i];
-            float y = (float)i / (n - 1) * clay.height;
+            go.transform.localPosition = new Vector3(0f, (float)i / (n - 1) * clay.height, 0f);
             for (int k = 0; k < CirclePoints; k++)
             {
                 float a = k / (float)CirclePoints * Mathf.PI * 2f;
-                lr.SetPosition(k, new Vector3(Mathf.Cos(a) * target[i], y, Mathf.Sin(a) * target[i]));
+                lr.SetPosition(k, new Vector3(Mathf.Cos(a) * target[i], 0f, Mathf.Sin(a) * target[i]));
             }
             lines[i] = lr;
         }
@@ -124,19 +127,55 @@ public class ClayShapeGuide : MonoBehaviour
                 Color c = diff <= matchTolerance ? Green : (diff <= nearTolerance ? Yellow : Red);
                 mats[i].color = c;
                 lines[i].enabled = !clay.locked;                  // khoá dáng thì ẩn viền mẫu
+                // đất cao lên hoặc thấp xuống khi vuốt, nên vòng mẫu đi theo đúng tầng của nó
+                lines[i].transform.localPosition = new Vector3(0f, (float)i / (n - 1) * clay.height, 0f);
             }
         }
         MatchedRings = matched;
         Percent = matched * 100f / n;
+        Hint = BuildHint();
 
         if (scoreText != null)
         {
-            string ten = order == Order.BinhHoa ? "Bình hoa" : order == Order.Bat ? "Bát" : "Chum";
-            string dat = Percent >= passPercent ? "  - ĐẠT" : "";
-            scoreText.text = $"Phiếu: {ten}\nĐộ giống: {Mathf.RoundToInt(Percent)}%  ({matched}/{n} tầng){dat}";
-            scoreText.color = Percent >= passPercent ? Green : Color.white;
+            if (clay.locked)
+            {
+                scoreText.text = $"Phiếu: {OrderName}\nĐã hoàn thành: {Mathf.RoundToInt(Percent)}%";
+                scoreText.color = Green;
+            }
+            else
+            {
+                string dat = Percent >= passPercent ? "  - ĐẠT" : "";
+                scoreText.text = $"Phiếu: {OrderName}\nĐộ giống: {Mathf.RoundToInt(Percent)}%  ({matched}/{n} tầng){dat}"
+                               + (Hint.Length > 0 ? "\n<size=70%>" + Hint + "</size>" : "");
+                scoreText.color = Percent >= passPercent ? Green : Color.white;
+            }
         }
     }
 
     public bool Passed => Percent >= passPercent;
+
+    /// <summary>
+    /// Chia bình làm 3 vùng (đáy, thân, miệng). Cộng độ lệch của các tầng chưa khớp trong từng vùng,
+    /// vùng lệch nhiều nhất được gợi ý: đất to hơn mẫu thì bóp vào, nhỏ hơn mẫu thì kéo ra.
+    /// </summary>
+    string BuildHint()
+    {
+        int n = clay.rings;
+        string[] ten = { "Phần đáy", "Phần thân", "Phần miệng" };
+        int best = -1; float bestAbs = 0f, bestSigned = 0f;
+        for (int z = 0; z < 3; z++)
+        {
+            int a = z * n / 3, b = (z + 1) * n / 3;
+            float signed = 0f, abs = 0f;
+            for (int i = a; i < b; i++)
+            {
+                float d = clay.radii[i] - target[i];             // dương = đất to hơn mẫu
+                if (Mathf.Abs(d) <= matchTolerance) continue;    // tầng đã khớp thì bỏ qua
+                signed += d; abs += Mathf.Abs(d);
+            }
+            if (abs > bestAbs) { bestAbs = abs; bestSigned = signed; best = z; }
+        }
+        if (best < 0) return "Đã khớp mọi tầng!";
+        return ten[best] + (bestSigned > 0f ? " còn to: hãy bóp vào" : " còn nhỏ: hãy kéo ra");
+    }
 }
