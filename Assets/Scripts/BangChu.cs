@@ -18,7 +18,18 @@ public class BangChu : MonoBehaviour
         bang.chu.fontSize = 1.1f;
         bang.chu.alignment = TextAlignmentOptions.Center;
         bang.chu.text = "";
+        VienDen(bang.chu);
         return bang;
+    }
+
+    /// <summary>Viền chữ màu đen, để chữ trắng vẫn đọc được khi phía sau là trời sáng.</summary>
+    public static void VienDen(TMP_Text chu)
+    {
+        Material son = chu.fontMaterial;
+        son.EnableKeyword("OUTLINE_ON");
+        son.SetColor("_OutlineColor", Color.black);
+        son.SetFloat("_OutlineWidth", 0.25f);
+        son.SetFloat("_FaceDilate", 0.2f);
     }
 
     public void Viet(string noiDung)
