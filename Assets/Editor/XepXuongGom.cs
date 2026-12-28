@@ -28,6 +28,7 @@ public static class XepXuongGom
     const string WheelFile = "08_BanXoayTay.fbx";
     const string TextureFolder = "Assets/Textures/";
     const string FenceFile = "17_TuongTreCau.fbx";
+    const string RackFile = "28_GianPhoiNgoaiTroi.fbx";
     static readonly string[] NormalMaps = { TextureFolder + "T_DatDuong_Normal.jpg", TextureFolder + "T_DatNhao_Normal.jpg", TextureFolder + "T_DatNhao_Normal 1.jpg" };
     const string AskedKey = "XuongGom.DaHoiMoHinhMoi";
 
@@ -94,6 +95,7 @@ public static class XepXuongGom
         new Item("19_TuongCong.fbx",     0f,     0f,     0f, true),     // tường và cổng làng khép kín mặt trước sân, thẳng hàng với bậc thềm
         new Item("19_BeLocDat.fbx",      0f,     0f,     0f, true),     // bốn bể lọc đất ở sân trước, từ xưởng nhìn ra là bên phải cổng
         new Item("26_Buoc1_BoSung.fbx",  0f,     0f,     0f),           // đồ của bước 1, nằm trong và quanh bể
+        new Item(RackFile,               13f,    0f,   -10f, true, 310f),     // giàn phơi ở góc sân trước, đặt chéo, để thoáng lối vào
     };
 
     /// <summary>Một phần bên trong mô hình cần dời so với chỗ dựng sẵn, tính theo mét trong scene.</summary>
@@ -353,13 +355,13 @@ public static class XepXuongGom
         Transform fence = item.file == FenceFile ? go.transform.Find("SM_TuongRao") : null;
         if (fence != null && fence.GetComponent<Collider>() == null)
             Undo.AddComponent<MeshCollider>(fence.gameObject).sharedMesh = fence.GetComponent<MeshFilter>().sharedMesh;
-        if (item.file == FenceFile) ShowBothSidesOfLeaves(go);
+        if (item.file == FenceFile || item.file == RackFile) ShowBothSidesOfLeaves(go);
 
         log.AppendLine("  " + (isNew ? "thêm mới " : "chỉnh lại ") + go.name + " tại " + item.position.ToString("F2"));
         return go;
     }
 
-    /// <summary>Lá tre, lá cau chỉ có một mặt nên nhìn từ phía kia sẽ biến mất. Dùng vật liệu vẽ cả hai mặt.</summary>
+    /// <summary>Lá tre, lá cau, mái lá chỉ có một mặt nên nhìn từ phía kia sẽ biến mất. Dùng vật liệu vẽ cả hai mặt.</summary>
     static void ShowBothSidesOfLeaves(GameObject trees)
     {
         foreach (Renderer renderer in trees.GetComponentsInChildren<Renderer>())
@@ -368,7 +370,7 @@ public static class XepXuongGom
             bool changed = false;
             for (int i = 0; i < materials.Length; i++)
             {
-                if (materials[i] == null || (materials[i].name != "M_LaTre" && materials[i].name != "M_LaCau")) continue;
+                if (materials[i] == null || (materials[i].name != "M_LaTre" && materials[i].name != "M_LaCau" && materials[i].name != "M_MaiLa")) continue;
                 string path = "Assets/Materials/" + materials[i].name + "_HaiMat.mat";
                 var leaf = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (leaf == null)

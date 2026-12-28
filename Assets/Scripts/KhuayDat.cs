@@ -141,6 +141,7 @@ public class KhuayDat : MonoBehaviour
         chu.fontSize = 1.1f;
         chu.alignment = TextAlignmentOptions.Center;
         chu.text = "";
+        BangChu.VienDen(chu);
     }
 
     void OnEnable()
