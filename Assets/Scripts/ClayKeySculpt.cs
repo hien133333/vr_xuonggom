@@ -26,6 +26,8 @@ public class ClayKeySculpt : MonoBehaviour
     public Transform aimFrom;
     [Tooltip("Cho phép vuốt bằng nút tay cầm phải khi đang trỏ tia vào đất")]
     public bool useControllerButtons = true;
+    [Tooltip("Bàn xoay. Chỉ vuốt được khi đất đang nằm trên bàn và bàn đang quay. Để trống thì tự tìm.")]
+    public WheelSpin wheel;
 
     InputAction trigAct, aAct, bAct;
     bool aiming;
@@ -39,6 +41,7 @@ public class ClayKeySculpt : MonoBehaviour
     {
         clay = GetComponent<ClayLathe>();
         col = GetComponent<Collider>();
+        if (wheel == null) wheel = FindAnyObjectByType<WheelSpin>();
         var go = new GameObject("SelectedRingMarker");
         go.transform.SetParent(transform, false);
         marker = go.AddComponent<LineRenderer>();
@@ -101,9 +104,12 @@ public class ClayKeySculpt : MonoBehaviour
             float a = k / (float)marker.positionCount * Mathf.PI * 2f;
             marker.SetPosition(k, new Vector3(Mathf.Cos(a) * rm, y, Mathf.Sin(a) * rm));
         }
-        marker.enabled = !clay.locked;
+        // chỉ vuốt được khi đất đang nằm trên bàn xoay (giống vuốt bằng tay)
+        bool trenBan = wheel == null || wheel.CurrentClay == clay;
+        marker.enabled = !clay.locked && trenBan;
 
-        if (clay.locked) return;
+        if (clay.locked || !trenBan) return;
+        if (wheel != null && !wheel.IsSpinning) return;   // bàn chưa quay thì không vuốt được
         bool btn = useControllerButtons && aiming;     // nút tay cầm chỉ có tác dụng khi đang trỏ vào đất
         bool open = (kb != null && kb[openKey].isPressed) || (btn && bAct.IsPressed());
         if (open) { clay.Open(Time.deltaTime); return; }
@@ -112,7 +118,10 @@ public class ClayKeySculpt : MonoBehaviour
         if (!squeeze && !widen) return;
 
         // Tay ảo đặt ở tầng đang chọn, lệch vào trong hoặc ra ngoài bề mặt một chút
-        float target = squeeze ? r - push : r + push;
+        // giữ Shift khi bóp = ấn mạnh tay (đất có thể văng ra)
+        bool manh = kb != null && (kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed);
+        float luc = squeeze && manh ? push * 3f : push;
+        float target = squeeze ? r - luc : r + push;
         Vector3 local = new Vector3(target, y, 0f);
         clay.Sculpt(clay.transform.TransformPoint(local), Time.deltaTime);
     }

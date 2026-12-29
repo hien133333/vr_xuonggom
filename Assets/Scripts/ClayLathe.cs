@@ -26,6 +26,30 @@ public class ClayLathe : MonoBehaviour
     [Range(0f, 0.2f), Tooltip("Độ méo, lồi lõm tự nhiên của cục đất (0 = trụ tròn đều)")]
     public float lumpiness = 0.1f;
 
+    [Header("Méo (đất chưa định tâm)")]
+    [Tooltip("Độ méo lồi lõm của cục đất lúc mới bốc (0 = tròn đều). 0,18 = lệch khoảng 18%")]
+    public float doMeo = 0.18f;
+    [Tooltip("Vuốt trên bàn đang quay bao nhiêu giây thì đất hết méo (định tâm xong)")]
+    public float giayDinhTam = 2.5f;
+
+    [Header("Đất văng khi ấn quá mạnh")]
+    [Tooltip("Tay ấn sâu vào đất quá bao nhiêu mét thì đất bắt đầu văng ra. Vuốt nhẹ tay thì không văng.")]
+    public float nguongAnManh = 0.015f;
+    [Tooltip("Ấn càng sâu càng văng nhiều. Số này là lượng đất văng mỗi giây khi ấn gấp đôi ngưỡng")]
+    public float vangMoiGiay = 4e-6f;
+    [Tooltip("Văng tối đa bao nhiêu phần đất ban đầu (0,15 = 15%)")]
+    [Range(0f, 0.5f)] public float toiDaVang = 0.15f;
+    /// <summary>Đất đã văng ra nhưng chưa tạo thành cục (ClayFinishPanel lấy ra để ném lên tấm bạt).</summary>
+    [System.NonSerialized] public float datChoNem;
+    /// <summary>Tổng lượng đất đã văng trong lượt này.</summary>
+    public float DaVang { get; private set; }
+    /// <summary>Lần cuối đất văng (giây), để hiện nhắc "ấn nhẹ tay".</summary>
+    public float LucVangCuoi { get; private set; } = -10f;
+    float theTichDau;
+    /// <summary>1 = méo nhất (mới bốc), 0 = đã định tâm tròn đều.</summary>
+    public float Meo { get; private set; } = 1f;
+    float[] phaMeo = new float[6];
+
     [Header("Lòng bình (làm rỗng)")]
     [Tooltip("Độ dày thành bình khi đã mở lòng (mét)")]
     public float wallThickness = 0.008f;
@@ -76,6 +100,7 @@ public class ClayLathe : MonoBehaviour
             height = Random.Range(heightRange.x, heightRange.y);
         }
         height0 = height;
+        TaoMeo();
         FillStartShape();
         FitCollider();
 
@@ -168,12 +193,15 @@ public class ClayLathe : MonoBehaviour
             float y = (float)i / (rings - 1) * height;
             float r = radii[i];
             float ri = InnerRadius(i);
+            float tt = (float)i / (rings - 1);
             for (int s = 0; s <= segments; s++)
             {
                 float a = (float)s / segments * Mathf.PI * 2f;
                 float c = Mathf.Cos(a), sn = Mathf.Sin(a);
-                verts[outerStart + i * rv + s] = new Vector3(c * r, y, sn * r);
-                if (i >= 1) verts[innerStart + (i - 1) * rv + s] = new Vector3(c * ri, y, sn * ri);
+                float m = HeSoMeo(a, tt);                                    // méo theo góc và độ cao
+                float yy = y + (i == rings - 1 ? (m - 1f) * height * 0.6f : 0f);   // đỉnh nhấp nhô
+                verts[outerStart + i * rv + s] = new Vector3(c * r * m, yy, sn * r * m);
+                if (i >= 1) verts[innerStart + (i - 1) * rv + s] = new Vector3(c * ri * m, yy, sn * ri * m);
             }
         }
         verts[botC] = Vector3.zero;                                          // tâm đáy ngoài
@@ -206,6 +234,21 @@ public class ClayLathe : MonoBehaviour
         int nearest = Mathf.Clamp(Mathf.RoundToInt(fi), 0, rings - 1);
         if (Mathf.Abs(dist - radii[nearest]) > touchRange) return false;
 
+        // Ấn quá sâu: một ít đất bị bóc ra, văng khỏi bàn xoay (người vuốt nhẹ tay sẽ không bị)
+        float sau = radii[nearest] - dist;
+        if (sau > nguongAnManh && DaVang < toiDaVang * theTichDau)
+        {
+            float v = Mathf.Clamp01((sau - nguongAnManh) / nguongAnManh) * vangMoiGiay * deltaTime;
+            v = Mathf.Min(v, toiDaVang * theTichDau - DaVang);
+            if (v > 0f)
+            {
+                volume0 -= v;
+                DaVang += v;
+                datChoNem += v;
+                LucVangCuoi = Time.time;
+            }
+        }
+
         float target = Mathf.Clamp(dist, minRadius, maxRadius);
         float k = sculptSpeed * deltaTime;
         float twoSigma2 = 2f * brushWidth * brushWidth;
@@ -220,6 +263,8 @@ public class ClayLathe : MonoBehaviour
         Smooth(k);
         if (conserveVolume)
             height = Mathf.Clamp(volume0 / MeanR2(), minHeight, maxHeight);   // giữ thể tích
+        // vuốt trên bàn quay làm đất tròn dần (định tâm)
+        if (Meo > 0f) Meo = Mathf.Max(0f, Meo - deltaTime / Mathf.Max(0.1f, giayDinhTam));
         dirty = true;
         return true;
     }
@@ -268,6 +313,7 @@ public class ClayLathe : MonoBehaviour
         if (locked || opening >= 1f) return;
         float step = openSpeed * deltaTime;
         opening = Mathf.Clamp01(opening + step);
+        if (Meo > 0f) Meo = Mathf.Max(0f, Meo - deltaTime / Mathf.Max(0.1f, giayDinhTam));
         // làm phẳng phần đỉnh vồng để miệng bình đủ rộng
         float refR = radii[rings / 2];
         for (int i = rings / 2; i < rings; i++)
@@ -290,11 +336,31 @@ public class ClayLathe : MonoBehaviour
     }
 
     [ContextMenu("Đặt lại khối đất")]
+    /// <summary>Hệ số méo tại góc a, độ cao t (0 đáy, 1 đỉnh): vài sóng hình sin lệch pha ngẫu nhiên.</summary>
+    float HeSoMeo(float a, float t)
+    {
+        if (Meo <= 0f || doMeo <= 0f) return 1f;
+        float w = 0.55f * Mathf.Sin(2f * a + phaMeo[0] + t * phaMeo[3])
+                + 0.35f * Mathf.Sin(3f * a + phaMeo[1] - t * phaMeo[4])
+                + 0.30f * Mathf.Sin(1f * a + phaMeo[2] + t * phaMeo[5]);
+        float day = Mathf.Lerp(0.4f, 1f, t);                     // đáy ép xuống mặt bàn nên ít méo hơn
+        return 1f + doMeo * Meo * day * w;
+    }
+
+    void TaoMeo()
+    {
+        Meo = 1f;
+        for (int k = 0; k < 3; k++) phaMeo[k] = Random.Range(0f, Mathf.PI * 2f);
+        for (int k = 3; k < 6; k++) phaMeo[k] = Random.Range(-3f, 3f);
+        dirty = true;
+    }
+
     public void ResetShape()
     {
         locked = false;
         opening = 0f;
         height = height0;
+        TaoMeo();
         var mc = GetComponent<MeshCollider>();   // bỏ collider của dáng cũ (tạo lúc khoá)
         if (mc != null) Destroy(mc);
         FillStartShape();
@@ -324,6 +390,21 @@ public class ClayLathe : MonoBehaviour
         }
         radii[0] *= 0.94f;                                           // mép đáy hơi thu vào
         volume0 = height * MeanR2();
+        theTichDau = volume0;
+        DaVang = 0f;
+        datChoNem = 0f;
+    }
+
+    /// <summary>Lượng đất hiện có (chiều cao x trung bình r², giữ nguyên khi vuốt).</summary>
+    public float TheTich => volume0;
+
+    /// <summary>Cắt bớt đất thừa: còn lại lượng đất "giuLai", dáng giữ nguyên, bình thấp xuống.</summary>
+    public void CatBot(float giuLai)
+    {
+        if (locked) return;
+        volume0 = Mathf.Min(volume0, giuLai);
+        height = Mathf.Clamp(volume0 / MeanR2(), minHeight, maxHeight);
+        dirty = true;
     }
 
     /// <summary>Trung bình bình phương bán kính các tầng (tỉ lệ với thể tích trên 1 đơn vị chiều cao).</summary>

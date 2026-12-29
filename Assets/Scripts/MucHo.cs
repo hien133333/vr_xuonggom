@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Events;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Attachment;
@@ -31,12 +32,19 @@ public class MucHo : MonoBehaviour
     public int soGaoCan = 3;
     [Tooltip("Gáo cách mặt nước bao nhiêu mét thì múc được. Càng lớn càng dễ")]
     public float tamMuc = 0.25f;
+    [Tooltip("Gáo lệch khỏi tâm sàng bao nhiêu mét (tính ngang) vẫn đổ được. Càng lớn càng dễ")]
+    public float tamDo = 0.3f;
+    [Tooltip("Ghi khoảng cách gáo - sàng ra Console mỗi nửa giây khi đang cầm gáo")]
+    public bool baoLoi = true;
+    [Tooltip("Thử trên máy tính: gáo đầy hồ thì bấm phím này để đổ luôn")]
+    public Key phimDo = Key.Digit5;
     [Range(0f, 20f), Tooltip("Gáo đi theo tay êm cỡ nào: số nhỏ thì êm nhưng trễ hơn, 0 = dính cứng vào tay")]
     public float doEm = 12f;
     [Tooltip("Việc sẽ làm khi đổ đủ, ví dụ mở bước nhặt tạp chất")]
     public UnityEvent khiXong;
 
     public int SoGaoDaDo { get; private set; }
+    float lanBaoSau;
     public bool DangCoHo { get; private set; }
     public bool DaXong { get; private set; }            // đã đổ đủ số gáo
     public BangChu Bang { get; private set; }           // dòng chữ phía sau bể lắng, bước sau dùng tiếp
@@ -172,8 +180,16 @@ public class MucHo : MonoBehaviour
         if (tay == null || dangLam || matBeDanh == null || sang == null || matBeLang == null) return;
 
         Vector3 gao = DiemGao();
+        if (baoLoi && Time.time > lanBaoSau)
+        {
+            lanBaoSau = Time.time + 0.5f;
+            Bounds o = sang.GetComponent<Renderer>().bounds;
+            float ngang = Vector2.Distance(new Vector2(gao.x, gao.z), new Vector2(o.center.x, o.center.z));
+            Debug.Log($"[Gáo] {(DangCoHo ? "ĐẦY hồ" : "rỗng")} | cách tâm sàng (ngang) {ngang:0.00} m, cần ≤ {o.extents.x + tamDo * 2f:0.00} | " +
+                      $"gáo cao {gao.y:0.00} m, sàng từ {o.min.y:0.00} tới {o.max.y + 0.9f:0.00} m");
+        }
         if (!DangCoHo && Time.time - lucCam > 0.6f && GanMatNuoc(gao)) StartCoroutine(Muc());   // chờ gáo bay về tay xong
-        else if (DangCoHo && TrenSang(gao)) StartCoroutine(Do());
+        else if (DangCoHo && (TrenSang(gao) || (Keyboard.current != null && Keyboard.current[phimDo].wasPressedThisFrame))) StartCoroutine(Do());
     }
 
     /// <summary>Điểm giữa lòng gáo, tính theo mét trong scene.</summary>
@@ -192,8 +208,8 @@ public class MucHo : MonoBehaviour
     bool TrenSang(Vector3 gao)
     {
         Bounds o = sang.GetComponent<Renderer>().bounds;
-        o.Expand(new Vector3(0.1f, 0f, 0.1f));
-        return TrongO(gao, o) && gao.y > o.center.y && gao.y < o.max.y + 0.9f;
+        o.Expand(new Vector3(tamDo * 2f, 0f, tamDo * 2f));               // lệch khỏi sàng một chút vẫn tính
+        return TrongO(gao, o) && gao.y > o.min.y - 0.05f && gao.y < o.max.y + 0.9f;
     }
 
     static bool TrongO(Vector3 p, Bounds o)

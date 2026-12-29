@@ -23,11 +23,14 @@ public class BocDat : MonoBehaviour
     [Header("Luật chơi")]
     [Tooltip("Thả tay cách mép bạt bao nhiêu mét thì vẫn tính là đặt lên bạt. Càng lớn càng dễ")]
     public float tamTha = 0.6f;
+    [Tooltip("Thả cách tâm bàn xoay bao nhiêu mét thì tính là đặt thẳng lên bàn xoay (bỏ qua tấm bạt)")]
+    public float tamBanXoay = 0.35f;
     [Tooltip("Việc sẽ làm khi đặt đất xong, ví dụ mở bước nhồi đất")]
     public UnityEvent khiXong;
 
     public bool DaXong { get; private set; }
     public BangChu Bang { get; private set; }           // dòng chữ phía trên tấm bạt
+    public bool DatLenBanXoay { get; private set; }     // người chơi đặt thẳng lên bàn xoay, không qua tấm bạt
 
     Vector3 choTrenBat;                     // chỗ cục đất nằm trên bạt
     Quaternion gocTrenBat;
@@ -129,10 +132,40 @@ public class BocDat : MonoBehaviour
     void KhiTha()
     {
         if (!isActiveAndEnabled) return;
-        Bounds vung = tamBat.GetComponent<Renderer>().bounds;
+        Vector3 tay = cucDat.position;
+
+        // 1. Thả gần bàn xoay: đặt thẳng lên mâm
+        var banXoay = FindAnyObjectByType<WheelSpin>();
+        if (banXoay != null)
+        {
+            Transform mam = banXoay.clayAnchor != null ? banXoay.clayAnchor : banXoay.platter;
+            if (mam != null)
+            {
+                Vector2 lech = new Vector2(tay.x - mam.position.x, tay.z - mam.position.z);
+                if (lech.magnitude <= tamBanXoay)
+                {
+                    DatLenBanXoay = true;
+                    StartCoroutine(Roi(mam.position, true));
+                    return;
+                }
+            }
+        }
+
+        // 2. Thả trên tấm bạt: đất nằm đúng chỗ thả (ở đâu trên bạt cũng được)
+        Bounds bat = tamBat.GetComponent<Renderer>().bounds;
+        Bounds vung = bat;
         vung.Expand(new Vector3(tamTha * 2f, 10f, tamTha * 2f));        // chỉ xét chiều ngang, tay cao thấp gì cũng được
-        bool trenBat = vung.Contains(cucDat.position);
-        StartCoroutine(Roi(trenBat ? choTrenBat : ChoDuoiDat(), trenBat));
+        if (vung.Contains(tay))
+        {
+            float le = 0.08f;                                           // chừa mép bạt để đất không lòi ra ngoài
+            float x = Mathf.Clamp(tay.x, bat.min.x + le, Mathf.Max(bat.min.x + le, bat.max.x - le));
+            float z = Mathf.Clamp(tay.z, bat.min.z + le, Mathf.Max(bat.min.z + le, bat.max.z - le));
+            StartCoroutine(Roi(new Vector3(x, choTrenBat.y, z), true));
+            return;
+        }
+
+        // 3. Thả giữa đường: rơi xuống đất, nhặt lên đi tiếp
+        StartCoroutine(Roi(ChoDuoiDat(), false));
     }
 
     /// <summary>Lỡ thả giữa đường thì đất rơi ngay xuống dưới chân, nhặt lên đi tiếp.</summary>
