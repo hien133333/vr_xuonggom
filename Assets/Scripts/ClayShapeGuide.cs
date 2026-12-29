@@ -191,7 +191,7 @@ public class ClayShapeGuide : MonoBehaviour
         if (Time.time - clay.LucVangCuoi < 1f)
             return "Ấn mạnh quá, đất văng ra ngoài! Vuốt nhẹ tay thôi";
         if (DatThua && clay.Meo <= 0.25f)
-            return "Đất còn thừa: bấm C (hoặc nút Cắt đất thừa) để cắt bớt ra tấm bạt";
+            return "Đất còn thừa: bấm K (hoặc nút Cắt đất thừa) để cắt bớt ra tấm bạt";
         if (clay.Meo > 0.25f) return "Đất còn méo: bật bàn quay, áp tay vuốt nhẹ cho tròn đều (định tâm)";
         int n = clay.rings;
         string[] ten = { "Phần đáy", "Phần thân", "Phần miệng" };

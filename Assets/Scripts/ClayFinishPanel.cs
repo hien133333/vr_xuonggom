@@ -27,7 +27,7 @@ public class ClayFinishPanel : MonoBehaviour
     [Header("Phím thử trên máy tính")]
     public Key finishKey = Key.Enter;
     public Key resetKey = Key.Backspace;
-    public Key cutKey = Key.C;
+    public Key phimCat = Key.K;   // C trùng phím của XR Simulator
 
     [Header("Cắt đất thừa")]
     [Tooltip("Nút trên Canvas (tùy chọn) để cắt đất thừa")]
@@ -90,7 +90,7 @@ public class ClayFinishPanel : MonoBehaviour
         {
             if (kb[finishKey].wasPressedThisFrame && canFinish) Finish();
             if (kb[resetKey].wasPressedThisFrame) ResetClay();
-            if (kb[cutKey].wasPressedThisFrame) CatDatThua();
+            if (kb[phimCat].wasPressedThisFrame) CatDatThua();
         }
     }
 
@@ -154,6 +154,7 @@ public class ClayFinishPanel : MonoBehaviour
         while (cucVang.Count > toiDaCucVang) { var cu = cucVang.Dequeue(); if (cu != null) Destroy(cu); }
 
         var than = cuc.AddComponent<Rigidbody>();
+        cuc.AddComponent<GiuKhongMat>();                                // trượt khỏi bạt thì nằm lại trên sàn
         than.mass = 0.5f;
         if (tamBat != null)
         {

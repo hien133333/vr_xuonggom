@@ -56,7 +56,9 @@ public class LoNung : MonoBehaviour
     [Header("Phím thử trên máy tính")]
     public Key phimCua = Key.Digit7;
     public Key phimDot = Key.Digit8;
-    public Key phimLua = Key.Digit9;
+    public Key phimGiuLua = Key.Digit4;   // 9 trùng phím của XR Simulator
+    [Tooltip("Thử nhanh: đưa thẳng bình đang có (khối đất ở bàn xoay) vào lò, khỏi phải bê")]
+    public Key phimDuaBinh = Key.Digit6;
 
     public UnityEvent khiXong;
 
@@ -118,9 +120,10 @@ public class LoNung : MonoBehaviour
         }
 
         var kb = Keyboard.current;
-        bool giuPhimLua = kb != null && kb[phimLua].isPressed;
+        bool giuPhimLua = kb != null && kb[phimGiuLua].isPressed;
         if (kb != null && kb[phimCua].wasPressedThisFrame) DoiCua();
         if (kb != null && kb[phimDot].wasPressedThisFrame) DotLo();
+        if (kb != null && kb[phimDuaBinh].wasPressedThisFrame) DuaBinhVaoLo();
 
         if (cuaLo != null)
         {
@@ -162,6 +165,21 @@ public class LoNung : MonoBehaviour
         if (trangThai == TrangThai.DangNung) { BaoTam("Đang nung, không mở cửa được!"); return; }
         CuaMo = !CuaMo;
         CapNhatSocket();
+    }
+
+    /// <summary>Thử nhanh / dự phòng khi quay video: đưa bình thẳng vào chỗ đặt bình trong lò.</summary>
+    public void DuaBinhVaoLo()
+    {
+        if (trangThai == TrangThai.ChuaMo || trangThai == TrangThai.DangNung || choDatBinh == null) return;
+        if (!CuaMo) { BaoTam("Mở cửa lò trước (phím 7)"); return; }
+        var panel = FindAnyObjectByType<ClayFinishPanel>();
+        var binh = panel != null && panel.clay != null ? panel.clay.GetComponent<XRGrabInteractable>() : null;
+        if (binh == null) { BaoTam("Không tìm thấy bình"); return; }
+        var ql = binh.interactionManager;
+        if (binh.isSelected) ql.CancelInteractableSelection((IXRSelectInteractable)binh);   // nhấc khỏi bàn xoay / giá
+        binh.transform.position = choDatBinh.transform.position;
+        ql.SelectEnter((IXRSelectInteractor)choDatBinh, (IXRSelectInteractable)binh);
+        Debug.Log("[Lò nung] Đã đưa bình vào lò");
     }
 
     public void DotLo()

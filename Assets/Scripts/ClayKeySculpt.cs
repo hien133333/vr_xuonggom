@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// CHỈ ĐỂ THỬ TRÊN MÁY TÍNH.
 /// Chọn tầng: trỏ tia của tay cầm (Aim From) vào đất, tầng được trỏ sẽ tự chọn;
-/// hoặc dùng phím [ và ] (một vòng trắng đánh dấu tầng đang chọn).
+/// hoặc dùng phím - và = (một vòng trắng đánh dấu tầng đang chọn).
 /// Giữ phím , (dấu phẩy) để bóp vào, giữ phím . (dấu chấm) để kéo ra.
 /// Giữ phím / (gạch chéo) để mở lòng bình (làm rỗng ở giữa).
 /// Trên kính / tay cầm (chế độ tia): trỏ tia tay phải vào đất rồi
@@ -14,15 +14,15 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(ClayLathe))]
 public class ClayKeySculpt : MonoBehaviour
 {
-    public Key downKey = Key.LeftBracket;    // [ : xuống 1 tầng
-    public Key upKey = Key.RightBracket;     // ] : lên 1 tầng
+    public Key phimXuongTang = Key.Minus;     // - : xuống 1 tầng ([ ] trùng phím chọn tay của XR Simulator)
+    public Key phimLenTang = Key.Equals;     // = : lên 1 tầng
     public Key squeezeKey = Key.Comma;       // , : bóp vào
     public Key widenKey = Key.Period;        // . : kéo ra
     public Key openKey = Key.Slash;          // / : mở lòng bình
     [Tooltip("Mỗi khung hình, tay ảo nằm lệch vào trong / ra ngoài bề mặt bao nhiêu mét")]
     public float push = 0.01f;
     public int selectedRing = 12;
-    [Tooltip("Kéo Right Controller vào đây: trỏ tia vào đất để chọn tầng. Để trống nếu chỉ dùng phím [ ]")]
+    [Tooltip("Kéo Right Controller vào đây: trỏ tia vào đất để chọn tầng. Để trống nếu chỉ dùng phím - =")]
     public Transform aimFrom;
     [Tooltip("Cho phép vuốt bằng nút tay cầm phải khi đang trỏ tia vào đất")]
     public bool useControllerButtons = true;
@@ -90,8 +90,8 @@ public class ClayKeySculpt : MonoBehaviour
         // Chọn tầng: giữ phím thì cứ 0,1 giây đổi 1 tầng
         if (kb != null && Time.time >= nextMove)
         {
-            if (kb[upKey].isPressed) { selectedRing = Mathf.Min(n - 1, selectedRing + 1); nextMove = Time.time + 0.1f; }
-            else if (kb[downKey].isPressed) { selectedRing = Mathf.Max(0, selectedRing - 1); nextMove = Time.time + 0.1f; }
+            if (kb[phimLenTang].isPressed) { selectedRing = Mathf.Min(n - 1, selectedRing + 1); nextMove = Time.time + 0.1f; }
+            else if (kb[phimXuongTang].isPressed) { selectedRing = Mathf.Max(0, selectedRing - 1); nextMove = Time.time + 0.1f; }
         }
 
         float y = (float)selectedRing / (n - 1) * clay.height;
@@ -118,8 +118,8 @@ public class ClayKeySculpt : MonoBehaviour
         if (!squeeze && !widen) return;
 
         // Tay ảo đặt ở tầng đang chọn, lệch vào trong hoặc ra ngoài bề mặt một chút
-        // giữ Shift khi bóp = ấn mạnh tay (đất có thể văng ra)
-        bool manh = kb != null && (kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed);
+        // giữ Ctrl khi bóp = ấn mạnh tay (đất có thể văng ra). Shift trùng phím của XR Simulator
+        bool manh = kb != null && (kb[Key.LeftCtrl].isPressed || kb[Key.RightCtrl].isPressed);
         float luc = squeeze && manh ? push * 3f : push;
         float target = squeeze ? r - luc : r + push;
         Vector3 local = new Vector3(target, y, 0f);

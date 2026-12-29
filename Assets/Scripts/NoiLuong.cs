@@ -39,8 +39,13 @@ public class NoiLuong : MonoBehaviour
         trangMen = FindAnyObjectByType<TrangMen>();
         loNung = FindAnyObjectByType<LoNung>();
         if (bangVuotGom != null && bangVuotGom.clay != null) camDat = bangVuotGom.clay.GetComponent<XRGrabInteractable>();
+        if (camDat != null) camDat.throwOnDetach = false;                     // thả tay thì rơi xuống, không bị ném văng đi xa
 
         if (loNung != null) loNung.khiXong.AddListener(TongKet);
+
+        // Cục đất và khối đất vuốt: rơi đi đâu cũng nằm lại trên sàn, không lọt xuống dưới
+        if (bocDat != null && bocDat.cucDat != null) ThemGiu(bocDat.cucDat.gameObject);
+        if (bangVuotGom != null && bangVuotGom.clay != null) ThemGiu(bangVuotGom.clay.gameObject);
 
         // Có bước bốc đất thì cất khối đất vuốt đi, đợi người chơi bê đất tới
         if (!thuVuotNgay && bocDat != null && bangVuotGom != null && bangVuotGom.clay != null)
@@ -177,6 +182,11 @@ public class NoiLuong : MonoBehaviour
         camDat.transform.position = cho.position;
         camDat.interactionManager.SelectEnter((IXRSelectInteractor)gan, (IXRSelectInteractable)camDat);
         return true;
+    }
+
+    static void ThemGiu(GameObject vat)
+    {
+        if (vat.GetComponent<GiuKhongMat>() == null) vat.AddComponent<GiuKhongMat>();
     }
 
     bool DangTrenBanXoay()
