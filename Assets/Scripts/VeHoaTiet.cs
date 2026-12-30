@@ -111,14 +111,16 @@ public class VeHoaTiet : MonoBehaviour
         // 2. Bình đã lên giá: lúc này mới hiện NÉT MỜ của hoa văn để người chơi định hình cách vẽ
         TaoLopHoaTiet();
         dangVe = true;
-        bang.Viet($"Bình này vẽ hoa văn {TenHoaTiet[loai]}.\nNét mờ trên bình là hoa văn của hiện vật thật,\nbạn sẽ tô đè lên nét mờ đó.");
+        bang.Viet("");                                                   // từ đây hướng dẫn nằm trên bảng nổi ngay trên bình
+        var bangVe = BangNoi.Tao(binh, "BangVeHoaTiet");
+        bangVe.Viet($"Bình này vẽ hoa văn {TenHoaTiet[loai]}.\nNét mờ trên bình là hoa văn của hiện vật thật,\nbạn sẽ tô đè lên nét mờ đó.");
         yield return new WaitForSeconds(4f);
 
         // Bước 1: cầm bút
         dau = DauCho.Tao("DauChoBut", but.position + Vector3.up * 0.15f);
         while (!camBut.isSelected)
         {
-            bang.Viet("Bước 1/3: Cầm cây bút lông\n(viên vàng chỉ chỗ bút, trỏ tia rồi bấm nút cầm)");
+            bangVe.Viet("Bước 1/3: Cầm cây bút lông\n(viên vàng chỉ chỗ bút, trỏ tia rồi bấm nút cầm)");
             yield return null;
         }
         Destroy(dau.gameObject);
@@ -139,7 +141,7 @@ public class VeHoaTiet : MonoBehaviour
             else if (dangCham) viec = "Đúng rồi! Giữ ngòi bút trên nét mờ,\nbàn xoay sẽ đưa hoa văn qua dưới ngòi";
             else viec = "Bước 3/3: Chạm ngòi bút vào nét mờ trên bình\n(sát mặt bình, chỗ nào còn nét mờ thì tô chỗ đó)";
             string mucBut = canCham ? "" : $"\n<size=75%>Màu trên bút: {new string('|', Mathf.CeilToInt(mucConLai / giayMoiLanCham * 10f))}</size>";
-            bang.Viet($"{viec}\n<color=#FFD966>Đã tô: {phan}%</color>{mucBut}");
+            bangVe.Viet($"{viec}\n<color=#FFD966>Đã tô: {phan}%</color>{mucBut}");
             yield return null;
         }
         if (dauDia != null) Destroy(dauDia.gameObject);
@@ -153,8 +155,11 @@ public class VeHoaTiet : MonoBehaviour
         DatLaiBut();
         camBut.enabled = false;
         DaXong = true;
-        bang.Viet("Vẽ xong! Hoa văn được vẽ DƯỚI men:\nnhúng men xong, màu vẽ vẫn hiện qua lớp men.\nCầm bình đem đi tráng men");
+        bangVe.Viet("Vẽ xong! Hoa văn được vẽ DƯỚI men:\nnhúng men xong, màu vẽ vẫn hiện qua lớp men.\nCầm bình đem đi tráng men");
         Debug.Log("[Vẽ hoa tiết] Xong: " + TenHoaTiet[loai]);
+        bang.Viet("Vẽ xong! Cầm bình đem đi tráng men");
+        yield return new WaitForSeconds(6f);
+        Destroy(bangVe.gameObject);
     }
 
     void Update()
@@ -261,7 +266,8 @@ public class VeHoaTiet : MonoBehaviour
         Vector3 p = binh.InverseTransformPoint(dauBut.position);
         if (p.y < 0f || p.y > dang.height) return false;
         float r = dang.RadiusAtLocalY(p.y);
-        if (Mathf.Abs(new Vector2(p.x, p.z).magnitude - r) > tamCham) return false;
+        float d = new Vector2(p.x, p.z).magnitude;
+        if (d - r > tamCham || r - d > 0.06f) return false;               // sát mặt ngoài, hoặc chạm vào trong một chút cũng tính
         float u = Mathf.Repeat(Mathf.Atan2(p.z, p.x) / (Mathf.PI * 2f), 1f);
         To(u, p.y / dang.height, r);
         return true;
@@ -413,6 +419,23 @@ public class VeHoaTiet : MonoBehaviour
         camBut.selectExited.AddListener(_ => DatLaiBut());
         but = goc.transform;
         choBut = but.position; gocBut = but.rotation;
+        Application.onBeforeRender += ChanBut;                          // chạy sau khi tay cầm đã đặt bút: đẩy ngòi ra mặt bình
+    }
+
+    void LateUpdate() => ChanBut();
+    void OnDestroy() => Application.onBeforeRender -= ChanBut;
+
+    /// <summary>Ngòi bút không xuyên vào trong bình: ngòi chui vào thì đẩy cả cây bút ra, ngòi nằm đúng trên mặt bình.</summary>
+    void ChanBut()
+    {
+        if (!dangVe || but == null || dauBut == null || camBut == null || !camBut.isSelected || binh == null) return;
+        Vector3 p = binh.InverseTransformPoint(dauBut.position);
+        if (p.y < 0f || p.y > dang.height) return;
+        Vector2 ngang = new Vector2(p.x, p.z);
+        float d = ngang.magnitude, r = dang.RadiusAtLocalY(p.y);
+        if (d >= r || d < 0.0001f) return;
+        Vector2 ra = ngang / d * (r - d + 0.002f);
+        but.position += binh.TransformVector(new Vector3(ra.x, 0f, ra.y));
     }
 
     void DatLaiBut()

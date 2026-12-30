@@ -108,6 +108,7 @@ public class ClayFinishPanel : MonoBehaviour
         {
             if (clay.locked) finishLabel.text = "Đã xong";
             else if (canFinish) finishLabel.text = "Hoàn thành";
+            else if (!guide.DaMoLong) finishLabel.text = "Chưa mở lòng";
             else if (guide.DatThua) finishLabel.text = "Còn đất thừa";
             else finishLabel.text = $"Cần đạt {Mathf.RoundToInt(guide.passPercent)}%";
         }

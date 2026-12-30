@@ -92,7 +92,7 @@ public class ClayShapeGuide : MonoBehaviour
     [Tooltip("Bảng chữ cách mắt bao nhiêu mét. Bảng luôn nổi phía trên khối đất trong tầm nhìn")]
     public float chuCachMat = 0.7f;
     [Tooltip("Bảng chữ cao hơn hướng nhìn vào khối đất bao nhiêu độ")]
-    public float chuCaoHonDo = 16f;
+    public float bangCaoHonDo = 26f;
     [Tooltip("Ẩn các chữ chú thích nút trên tay cầm (Move, Grab, UI Press...) cho đỡ rối")]
     public bool anChuTayCam = true;
     Transform nenChu;
@@ -240,7 +240,7 @@ public class ClayShapeGuide : MonoBehaviour
         Vector3 huong = (dinhDat - viTriMat).normalized;
         Vector3 phai = Vector3.Cross(Vector3.up, huong);
         if (phai.sqrMagnitude < 0.0001f) phai = mat.transform.right;
-        huong = Quaternion.AngleAxis(-chuCaoHonDo, phai.normalized) * huong;   // ngẩng lên một chút: bảng nằm trên khối đất
+        huong = Quaternion.AngleAxis(-bangCaoHonDo, phai.normalized) * huong;   // ngẩng lên một chút: bảng nằm trên khối đất
         Vector3 den = viTriMat + huong * chuCachMat;
 
         Transform t = scoreText.transform;
@@ -574,7 +574,12 @@ public class ClayShapeGuide : MonoBehaviour
         }
     }
 
-    public bool Passed => Percent >= passPercent && !DatThua;
+    [Tooltip("Phải mở lòng (khoét rỗng) tới mức này mới hoàn thành được. 0,9 = mở 90%")]
+    [Range(0f, 1f)] public float canMoLong = 0.9f;
+    /// <summary>Đã mở lòng đủ chưa (bình phải rỗng thì mới đựng được).</summary>
+    public bool DaMoLong => clay != null && clay.opening >= canMoLong;
+
+    public bool Passed => Percent >= passPercent && !DatThua && DaMoLong;
 
     /// <summary>
     /// Chia bình làm 3 vùng (đáy, thân, miệng). Cộng độ lệch của các tầng chưa khớp trong từng vùng,
@@ -591,7 +596,11 @@ public class ClayShapeGuide : MonoBehaviour
         string bop = hienPhim ? "giữ phím ,  để BÓP VÀO" : "bóp cò để BÓP VÀO";
         string keo = hienPhim ? "giữ phím .  để KÉO RA" : "bấm nút A để KÉO RA";
         if (clay.Meo > 0.25f)
-            return $"Đất còn méo {Mathf.RoundToInt(clay.Meo * 100f)}%: {(hienPhim ? "giữ phím , hoặc ." : "bóp cò")} ở vòng nào cũng được cho đất tròn lại";
+            return $"Bước 1/3 · Định tâm: đất còn méo {Mathf.RoundToInt(clay.Meo * 100f)}%\n{(hienPhim ? "giữ phím , hoặc ." : "bóp cò")} ở vòng nào cũng được cho đất tròn lại";
+        if (!DaMoLong)
+            return $"Bước 2/3 · Mở lòng: {Mathf.RoundToInt(clay.opening / Mathf.Max(0.01f, canMoLong) * 100f)}%\n"
+                 + (hienPhim ? "giữ phím /  để khoét rỗng lòng bình" : "chỉ tia vào đất, giữ nút B để khoét rỗng lòng bình")
+                 + "\n<size=80%>(bình phải rỗng mới đựng được)</size>";
 
         int n = clay.rings, buoc = Mathf.Max(1, buocVong);
         // 1. Vòng đang chọn (trắng) còn lệch: nói rõ làm gì với chính vòng đó
@@ -600,7 +609,7 @@ public class ClayShapeGuide : MonoBehaviour
         {
             float d = clay.radii[chon] - target[chon];            // dương = đất to hơn mẫu
             if (Mathf.Abs(d) > matchTolerance)
-                return $"Vòng {SoCuaVong(chon)} (trắng): đất {(d > 0f ? "TO hơn" : "NHỎ hơn")} mẫu {Cm(d)} cm\n→ {(d > 0f ? bop : keo)}";
+                return $"Bước 3/3 · Vòng {SoCuaVong(chon)} (trắng): đất {(d > 0f ? "TO hơn" : "NHỎ hơn")} mẫu {Cm(d)} cm\n→ {(d > 0f ? bop : keo)}";
         }
         // 2. Vòng đang chọn đã khớp (hoặc chưa chọn): chỉ sang vòng đỏ lệch nhiều nhất
         int xau = -1; float xauNhat = 0f;
@@ -614,7 +623,7 @@ public class ClayShapeGuide : MonoBehaviour
         string chuyen = chon < 0 ? (hienPhim ? "chọn vòng đó (phím - =)" : "chỉ tia vào vòng đó")
                       : (xau > chon ? (hienPhim ? "bấm = để lên" : "chỉ tia lên") : (hienPhim ? "bấm - để xuống" : "chỉ tia xuống"));
         string truoc = chon >= 0 && lines[chon] != null ? $"Vòng {SoCuaVong(chon)} khớp rồi! " : "";
-        return $"{truoc}Sang vòng {SoCuaVong(xau)} (đỏ): {chuyen}\nđất {(dx > 0f ? "TO hơn" : "NHỎ hơn")} mẫu {Cm(dx)} cm → {(dx > 0f ? "bóp vào" : "kéo ra")}";
+        return $"Bước 3/3 · {truoc}Sang vòng {SoCuaVong(xau)} (đỏ): {chuyen}\nđất {(dx > 0f ? "TO hơn" : "NHỎ hơn")} mẫu {Cm(dx)} cm → {(dx > 0f ? "bóp vào" : "kéo ra")}";
     }
 
     static string Cm(float met) => (Mathf.Abs(met) * 100f).ToString("0.0").Replace('.', ',');

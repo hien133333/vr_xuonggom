@@ -37,6 +37,31 @@ public class ClayKeySculpt : MonoBehaviour
     LineRenderer marker;
     float nextMove;
     float lucDungCuoi = -10f;
+    readonly System.Collections.Generic.List<Transform> nguonTia = new System.Collections.Generic.List<Transform>();
+    float lanTimTia;
+
+    /// <summary>
+    /// Tia của tay nào (trái hoặc phải) đang trỏ vào khối đất thì lấy tầng ở đó.
+    /// Dò theo hình đất thật, nới thêm 3 cm để trỏ vào vòng mẫu nằm ngoài đất cũng trúng.
+    /// </summary>
+    bool TiaTrungDat(out int tang)
+    {
+        tang = -1;
+        if (Time.time >= lanTimTia)
+        {
+            lanTimTia = Time.time + 2f;
+            nguonTia.Clear();
+            if (aimFrom != null) nguonTia.Add(aimFrom);
+            foreach (var it in FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Interactors.XRBaseInteractor>(FindObjectsSortMode.None))
+                if (it.handedness != UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness.None
+                    && !(it is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)
+                    && it.isActiveAndEnabled && !nguonTia.Contains(it.transform))
+                    nguonTia.Add(it.transform);
+        }
+        foreach (var t in nguonTia)
+            if (t != null && t.gameObject.activeInHierarchy && clay.TiaTrungTang(new Ray(t.position, t.forward), 5f, 0.03f, out tang)) return true;
+        return false;
+    }
     ClayShapeGuide guide;
 
     /// <summary>Đưa tầng về đúng tầng có vẽ vòng mẫu gần nhất, để vòng trắng luôn trùng một vòng mẫu.</summary>
@@ -86,11 +111,9 @@ public class ClayKeySculpt : MonoBehaviour
         var kb = Keyboard.current;
         int n = clay.rings;
 
-        // Chọn tầng bằng tia của tay cầm: trỏ vào đâu trên khối đất thì chọn tầng đó
-        if (aimFrom != null)
+        // Chọn tầng bằng tia của tay cầm: trỏ vào đâu trên khối đất thì chọn tầng đó (tay nào trỏ cũng được)
         {
-            Ray ray = new Ray(aimFrom.position, aimFrom.forward);
-            aiming = clay.TiaTrungTang(ray, 5f, out int tangTrung);   // dò đúng mặt đất thật, không dùng collider
+            aiming = TiaTrungDat(out int tangTrung);                      // dò đúng mặt đất thật, không dùng collider
             if (aiming) selectedRing = BamVong(tangTrung);
         }
 

@@ -777,10 +777,10 @@ MonoBehaviour:
   height: 0.22
   startRadius: 0.06
   minRadius: 0.012
-  maxRadius: 0.09
+  maxRadius: 0.14
   randomize: 1
-  radiusRange: {x: 0.05, y: 0.07}
-  heightRange: {x: 0.09, y: 0.13}
+  radiusRange: {x: 0.075, y: 0.1}
+  heightRange: {x: 0.13, y: 0.19}
   lumpiness: 0.1
   doMeo: 0.6
   giayDinhTam: 2.5
@@ -792,7 +792,7 @@ MonoBehaviour:
   openSpeed: 0.5
   conserveVolume: 1
   minHeight: 0.05
-  maxHeight: 0.3
+  maxHeight: 0.45
   touchRange: 0.035
   brushWidth: 1.6
   sculptSpeed: 6

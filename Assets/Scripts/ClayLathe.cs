@@ -402,7 +402,10 @@ public class ClayLathe : MonoBehaviour
     /// Tia (từ tay cầm) chạm vào đúng mặt khối đất ở tầng nào. Dò theo hình dạng thật của đất
     /// (không dùng collider hình viên thuốc), nên chọn tầng chính xác cả khi bình đã có eo, có cổ.
     /// </summary>
-    public bool TiaTrungTang(Ray tia, float xaNhat, out int tang)
+    public bool TiaTrungTang(Ray tia, float xaNhat, out int tang) => TiaTrungTang(tia, xaNhat, 0f, out tang);
+
+    /// <summary>Như trên, nhưng nới rộng mặt đất thêm "noi" mét: trỏ vào vòng mẫu nằm ngoài đất một chút cũng trúng.</summary>
+    public bool TiaTrungTang(Ray tia, float xaNhat, float noi, out int tang)
     {
         tang = -1;
         if (radii == null) return false;
@@ -416,7 +419,7 @@ public class ClayLathe : MonoBehaviour
             float fi = p.y / height * (rings - 1);
             int a = Mathf.Clamp(Mathf.FloorToInt(fi), 0, rings - 1), b = Mathf.Min(a + 1, rings - 1);
             float r = Mathf.Lerp(radii[a], radii[b], fi - a);
-            if (new Vector2(p.x, p.z).magnitude <= r) { tang = Mathf.Clamp(Mathf.RoundToInt(fi), 0, rings - 1); return true; }
+            if (new Vector2(p.x, p.z).magnitude <= r + noi) { tang = Mathf.Clamp(Mathf.RoundToInt(fi), 0, rings - 1); return true; }
         }
         return false;
     }
