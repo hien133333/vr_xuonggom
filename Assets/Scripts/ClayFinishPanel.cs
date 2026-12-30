@@ -50,6 +50,10 @@ public class ClayFinishPanel : MonoBehaviour
         if (finishButton != null) finishButton.onClick.AddListener(Finish);
         if (resetButton != null) resetButton.onClick.AddListener(ResetClay);
         if (cutButton != null) cutButton.onClick.AddListener(CatDatThua);
+        // chữ trên nút to hết cỡ nút, đậm: đọc được khi ngồi
+        ChuNutTo(finishLabel);
+        if (resetButton != null) ChuNutTo(resetButton.GetComponentInChildren<TMP_Text>());
+        if (cutButton != null) ChuNutTo(cutButton.GetComponentInChildren<TMP_Text>());
         if (tamBat == null)
         {
             var boc = FindAnyObjectByType<BocDat>();
@@ -58,9 +62,32 @@ public class ClayFinishPanel : MonoBehaviour
         }
     }
 
+    Canvas[] bangNut;          // các bảng nút (Hoàn thành / Làm lại / Cắt đất thừa)
+
+    /// <summary>Bảng nút chỉ hiện lúc đang vuốt: đất nằm trên bàn xoay, đã chọn phiếu, chưa hoàn thành.</summary>
+    void HienBangNut()
+    {
+        if (bangNut == null)
+        {
+            var ds = new System.Collections.Generic.List<Canvas>();
+            foreach (var nut in new Component[] { finishButton, resetButton, cutButton, finishLabel })
+            {
+                if (nut == null) continue;
+                var cv = nut.GetComponentInParent<Canvas>();
+                if (cv != null && !ds.Contains(cv)) ds.Add(cv);
+            }
+            bangNut = ds.ToArray();
+        }
+        bool dangVuot = !Finished && !clay.locked && guide.DaChonPhieu
+                        && (wheel == null || wheel.CurrentClay == clay);
+        foreach (var cv in bangNut)
+            if (cv != null && cv.enabled != dangVuot) cv.enabled = dangVuot;   // tắt Canvas (không tắt object) để script vẫn chạy
+    }
+
     void Update()
     {
         if (clay == null || guide == null) return;
+        HienBangNut();
 
         // Đất văng khi ấn mạnh: gom đủ thì ném một cục ra tấm bạt
         while (clay.datChoNem >= CoCucVang)
@@ -92,6 +119,15 @@ public class ClayFinishPanel : MonoBehaviour
             if (kb[resetKey].wasPressedThisFrame) ResetClay();
             if (kb[phimCat].wasPressedThisFrame) CatDatThua();
         }
+    }
+
+    static void ChuNutTo(TMP_Text chu)
+    {
+        if (chu == null) return;
+        chu.enableAutoSizing = true;
+        chu.fontSizeMin = 24f;
+        chu.fontSizeMax = 80f;
+        chu.fontStyle |= FontStyles.Bold;
     }
 
     public void Finish()

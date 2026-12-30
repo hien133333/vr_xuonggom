@@ -164,8 +164,20 @@ public class BocDat : MonoBehaviour
             return;
         }
 
-        // 3. Thả giữa đường: rơi xuống đất, nhặt lên đi tiếp
-        StartCoroutine(Roi(ChoDuoiDat(), false));
+        // 3. Thả giữa đường: rơi tự do bằng vật lý, trúng gì nằm đó (ghế, chậu, sàn...), nhặt lên đi tiếp
+        RoiTuDo();
+    }
+
+    /// <summary>Cho cục đất rơi thật bằng trọng lực: va vào ghế, chậu, bàn... thì nằm lại trên đó.</summary>
+    void RoiTuDo()
+    {
+        cucDat.localScale = coThat;                                     // về cỡ thật (lúc cầm bị thu nhỏ)
+        var than = cucDat.GetComponent<Rigidbody>();
+        if (than == null) { StartCoroutine(Roi(ChoDuoiDat(), false)); return; }
+        than.isKinematic = false;
+        than.useGravity = true;
+        than.linearVelocity = Vector3.zero;
+        than.angularVelocity = Vector3.zero;
     }
 
     /// <summary>Lỡ thả giữa đường thì đất rơi ngay xuống dưới chân, nhặt lên đi tiếp.</summary>
@@ -181,6 +193,8 @@ public class BocDat : MonoBehaviour
     IEnumerator Roi(Vector3 den, bool trenBat)
     {
         cam.enabled = false;                                            // đang rơi thì không cầm
+        var thanVL = cucDat.GetComponent<Rigidbody>();
+        if (thanVL != null) { thanVL.isKinematic = true; thanVL.useGravity = false; }   // đặt bằng tay: tắt trọng lực để không giành giật
         Vector3 tu = cucDat.position;
         Quaternion gocTu = cucDat.rotation;
         Vector3 coTu = cucDat.localScale;

@@ -784,6 +784,9 @@ MonoBehaviour:
   lumpiness: 0.1
   doMeo: 0.6
   giayDinhTam: 2.5
+  nguongAnManh: 0.015
+  vangMoiGiay: 0.000004
+  toiDaVang: 0.15
   wallThickness: 0.008
   opening: 0
   openSpeed: 0.5
@@ -808,8 +811,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a4eae48915b93a742b4b2047478c0510, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ClayKeySculpt
-  downKey: 11
-  upKey: 12
+  phimXuongTang: 13
+  phimLenTang: 14
   squeezeKey: 7
   widenKey: 8
   openKey: 9
@@ -835,11 +838,35 @@ MonoBehaviour:
   nearTolerance: 0.015
   showEvery: 2
   lineWidth: 0.0025
+  buocVong: 3
+  doDayVong: 0.0035
+  mauVong: {r: 0.95, g: 0.25, b: 0.2, a: 1}
+  mauKhop: {r: 0.3, g: 0.85, b: 0.35, a: 1}
+  mauChon: {r: 1, g: 1, b: 1, a: 1}
+  vongNoiTren: 1
   lineMaterial: {fileID: 0}
   scoreText: {fileID: 134417461}
   passPercent: 60
   target: []
   hienVong: 1
+  chuGanBan: 1
+  chuCachTam: 0.28
+  chuTrenMieng: 0.1
+  coChuBang: 0.22
+  anBangKhiXa: 2.2
+  chuCachMat: 0.7
+  chuCaoHonDo: 16
+  anChuTayCam: 1
+  hienPhim: 1
+  phanDatThua: 0
+  nguoiChoiChon: 1
+  pheuCachMat: 0.65
+  phieuTheoNguoi: 1
+  phieuDuoiMat: 0.12
+  coPhieuTheoNguoi: 0.6
+  phieuTheoTay: 0
+  phieuTrenTay: 0.14
+  coPhieuTheoTay: 0.6
 --- !u!1001 &230718815
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1120,7 +1147,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 6d7557bfa4a00f341891eedb588cef9b, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2311,6 +2338,10 @@ MonoBehaviour:
   resetButton: {fileID: 1369958053}
   finishKey: 2
   resetKey: 65
+  phimCat: 25
+  cutButton: {fileID: 0}
+  tamBat: {fileID: 0}
+  toiDaCucVang: 25
   onFinished:
     m_PersistentCalls:
       m_Calls: []
@@ -3072,6 +3103,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3932760c4872d6740ac2eae161019645, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NoiLuong
+  coBuocVeHoaTiet: 1
+  choMoCua: 1
   thuVuotNgay: 0
   mucNgheNhan: 85
 --- !u!4 &1191418633
@@ -3188,7 +3221,8 @@ MonoBehaviour:
   khongCanTrangMen: 1
   phimCua: 47
   phimDot: 48
-  phimLua: 49
+  phimGiuLua: 44
+  phimDuaBinh: 46
   khiXong:
     m_PersistentCalls:
       m_Calls: []
@@ -3893,6 +3927,9 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1391887031}
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8806329115733545877, guid: 77e7c27b2c5525e4aa8cc9f99d654486, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1821646978}
     - targetCorrespondingSourceObject: {fileID: 7917674758919744183, guid: 77e7c27b2c5525e4aa8cc9f99d654486, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1348287608}
@@ -3900,6 +3937,74 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2094658578}
   m_SourcePrefab: {fileID: 100100000, guid: 77e7c27b2c5525e4aa8cc9f99d654486, type: 3}
+--- !u!1 &1387008150
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1387008153}
+  - component: {fileID: 1387008152}
+  - component: {fileID: 1387008151}
+  m_Layer: 0
+  m_Name: VungNgoi
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1387008151
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1387008150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ee5a09a456fa6147b92f916d24c1aea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VungNgoi
+  doLechKhiNgoi: -0.45
+  chieuCao: {fileID: 0}
+--- !u!65 &1387008152
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1387008150}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.2, y: 2, z: 0.9}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &1387008153
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1387008150}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1, z: 0.55}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1391887030
 GameObject:
   m_ObjectHideFlags: 0
@@ -4670,6 +4775,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrangMen
   phoiBinh: {fileID: 916995816}
+  veHoaTiet: {fileID: 0}
   chumMen:
   - {fileID: 1884302223}
   - {fileID: 1431230362}
@@ -4930,6 +5036,30 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -8136026456891199598, guid: 87fc8b57e03140a489e10a635d5a05e0, type: 3}
+--- !u!1 &1821646971 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8806329115733545877, guid: 77e7c27b2c5525e4aa8cc9f99d654486, type: 3}
+  m_PrefabInstance: {fileID: 1373153106}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1821646978
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821646971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3842cfdd75c7c8b4eadc16a6593d0130, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChieuCao
+  origin: {fileID: 0}
+  thapNhat: -0.7
+  caoNhat: 0.3
+  tocDoNut: 0.4
+  tocDoChuyen: 0.8
+  phimNang: 67
+  phimHa: 66
 --- !u!1001 &1825945902
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5725,6 +5855,7 @@ MonoBehaviour:
   - {fileID: 1265708907}
   - {fileID: 2004986426}
   tamTha: 0.6
+  tamBanXoay: 0.35
   khiXong:
     m_PersistentCalls:
       m_Calls: []
@@ -5909,7 +6040,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 457e2b5377d064f4bbb379872ab372cd, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -10
+      value: -8.1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 457e2b5377d064f4bbb379872ab372cd, type: 3}
       propertyPath: m_LocalRotation.w
@@ -5999,3 +6130,4 @@ SceneRoots:
   - {fileID: 805959118}
   - {fileID: 2123363383}
   - {fileID: 1191418633}
+  - {fileID: 1387008153}

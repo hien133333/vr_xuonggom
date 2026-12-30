@@ -398,6 +398,53 @@ public class ClayLathe : MonoBehaviour
     /// <summary>Lượng đất hiện có (chiều cao x trung bình r², giữ nguyên khi vuốt).</summary>
     public float TheTich => volume0;
 
+    /// <summary>
+    /// Tia (từ tay cầm) chạm vào đúng mặt khối đất ở tầng nào. Dò theo hình dạng thật của đất
+    /// (không dùng collider hình viên thuốc), nên chọn tầng chính xác cả khi bình đã có eo, có cổ.
+    /// </summary>
+    public bool TiaTrungTang(Ray tia, float xaNhat, out int tang)
+    {
+        tang = -1;
+        if (radii == null) return false;
+        Vector3 o = transform.InverseTransformPoint(tia.origin);
+        Vector3 d = transform.InverseTransformDirection(tia.direction).normalized;
+        const float buoc = 0.004f;                                   // dò từng 4 mm
+        for (float t = 0f; t < xaNhat; t += buoc)
+        {
+            Vector3 p = o + d * t;
+            if (p.y < 0f || p.y > height) continue;
+            float fi = p.y / height * (rings - 1);
+            int a = Mathf.Clamp(Mathf.FloorToInt(fi), 0, rings - 1), b = Mathf.Min(a + 1, rings - 1);
+            float r = Mathf.Lerp(radii[a], radii[b], fi - a);
+            if (new Vector2(p.x, p.z).magnitude <= r) { tang = Mathf.Clamp(Mathf.RoundToInt(fi), 0, rings - 1); return true; }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Đất rơi xuống bị bẹp thật (không trở lại): thấp đi còn "conLai" phần chiều cao, phình ra hai bên,
+    /// lượng đất giữ nguyên. Rơi làm đất lệch tâm nên méo lại một chút. Bình đã khoá (đã xong) thì không bẹp.
+    /// </summary>
+    public void LamBep(float conLai)
+    {
+        if (locked || radii == null) return;
+        conLai = Mathf.Clamp(conLai, 0.3f, 1f);
+        float phinh = 1f / Mathf.Sqrt(conLai);
+        height = Mathf.Clamp(height * conLai, minHeight, maxHeight);
+        for (int i = 0; i < rings; i++) radii[i] = Mathf.Clamp(radii[i] * phinh, minRadius, maxRadius);
+        volume0 = height * MeanR2();
+        Meo = Mathf.Min(1f, Meo + (1f - conLai));           // rơi mạnh thì đất lệch, phải định tâm lại
+        float lonNhat = 0f; foreach (float r in radii) lonNhat = Mathf.Max(lonNhat, r);
+        var cap = GetComponent<CapsuleCollider>();
+        if (cap != null)
+        {
+            cap.radius = lonNhat;
+            cap.height = Mathf.Max(height, lonNhat * 2f);
+            cap.center = new Vector3(0f, height * 0.5f, 0f);
+        }
+        dirty = true;
+    }
+
     /// <summary>Cắt bớt đất thừa: còn lại lượng đất "giuLai", dáng giữ nguyên, bình thấp xuống.</summary>
     public void CatBot(float giuLai)
     {

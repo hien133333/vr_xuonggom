@@ -36,20 +36,33 @@ public class ClayKeySculpt : MonoBehaviour
     Collider col;
     LineRenderer marker;
     float nextMove;
+    float lucDungCuoi = -10f;
+    ClayShapeGuide guide;
+
+    /// <summary>Đưa tầng về đúng tầng có vẽ vòng mẫu gần nhất, để vòng trắng luôn trùng một vòng mẫu.</summary>
+    int BamVong(int tang)
+    {
+        int n = clay.rings;
+        int buoc = guide != null ? Mathf.Max(1, guide.buocVong) : 1;
+        int cuoi = (n - 1) / buoc * buoc;                             // vòng mẫu cao nhất có vẽ
+        return Mathf.Clamp(Mathf.RoundToInt(tang / (float)buoc) * buoc, 0, cuoi);
+    }
 
     void Start()
     {
         clay = GetComponent<ClayLathe>();
         col = GetComponent<Collider>();
         if (wheel == null) wheel = FindAnyObjectByType<WheelSpin>();
+        guide = GetComponent<ClayShapeGuide>();
+        selectedRing = BamVong(selectedRing);
         var go = new GameObject("SelectedRingMarker");
         go.transform.SetParent(transform, false);
         marker = go.AddComponent<LineRenderer>();
         marker.useWorldSpace = false;
         marker.loop = true;
         marker.positionCount = 48;
-        marker.widthMultiplier = 0.004f;
-        marker.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.white };
+        marker.widthMultiplier = 0.005f;
+        marker.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(0.35f, 0.75f, 1f) };   // xanh dương: khác hẳn vòng mẫu (trắng / xanh lá)
         marker.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
@@ -76,22 +89,17 @@ public class ClayKeySculpt : MonoBehaviour
         // Chọn tầng bằng tia của tay cầm: trỏ vào đâu trên khối đất thì chọn tầng đó
         if (aimFrom != null)
         {
-            if (col == null) col = GetComponent<Collider>();
             Ray ray = new Ray(aimFrom.position, aimFrom.forward);
-            RaycastHit hit = default;
-            aiming = col != null && col.Raycast(ray, out hit, 5f);
-            if (aiming)
-            {
-                float hy = transform.InverseTransformPoint(hit.point).y;
-                selectedRing = Mathf.Clamp(Mathf.RoundToInt(hy / clay.height * (n - 1)), 0, n - 1);
-            }
+            aiming = clay.TiaTrungTang(ray, 5f, out int tangTrung);   // dò đúng mặt đất thật, không dùng collider
+            if (aiming) selectedRing = BamVong(tangTrung);
         }
 
         // Chọn tầng: giữ phím thì cứ 0,1 giây đổi 1 tầng
         if (kb != null && Time.time >= nextMove)
         {
-            if (kb[phimLenTang].isPressed) { selectedRing = Mathf.Min(n - 1, selectedRing + 1); nextMove = Time.time + 0.1f; }
-            else if (kb[phimXuongTang].isPressed) { selectedRing = Mathf.Max(0, selectedRing - 1); nextMove = Time.time + 0.1f; }
+            int buoc = guide != null ? Mathf.Max(1, guide.buocVong) : 1;       // nhảy đúng từ vòng mẫu này sang vòng mẫu kế
+            if (kb[phimLenTang].isPressed) { selectedRing = BamVong(selectedRing + buoc); nextMove = Time.time + 0.15f; }
+            else if (kb[phimXuongTang].isPressed) { selectedRing = BamVong(selectedRing - buoc); nextMove = Time.time + 0.15f; }
         }
 
         float y = (float)selectedRing / (n - 1) * clay.height;
@@ -106,7 +114,12 @@ public class ClayKeySculpt : MonoBehaviour
         }
         // chỉ vuốt được khi đất đang nằm trên bàn xoay (giống vuốt bằng tay)
         bool trenBan = wheel == null || wheel.CurrentClay == clay;
-        marker.enabled = !clay.locked && trenBan;
+        // vòng chọn tầng chỉ hiện khi đang dùng phím / tia (2 giây gần nhất), đỡ rối mắt
+        bool dungPhim = kb != null && (kb[phimLenTang].isPressed || kb[phimXuongTang].isPressed || kb[squeezeKey].isPressed || kb[widenKey].isPressed || kb[openKey].isPressed);
+        if (dungPhim || aiming) lucDungCuoi = Time.time;
+        // có vòng mẫu thì tô chính vòng mẫu đang chọn thành màu trắng (khỏi vẽ thêm vòng riêng)
+        if (guide != null) { guide.VongDangChon = trenBan && !clay.locked ? selectedRing : -1; marker.enabled = false; }
+        else marker.enabled = !clay.locked && trenBan && Time.time - lucDungCuoi < 2f;
 
         if (clay.locked || !trenBan) return;
         if (wheel != null && !wheel.IsSpinning) return;   // bàn chưa quay thì không vuốt được

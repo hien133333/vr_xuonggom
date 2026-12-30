@@ -16,6 +16,11 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 /// </summary>
 public class NoiLuong : MonoBehaviour
 {
+    [Tooltip("Thêm bước vẽ hoa tiết (vẽ dưới men) giữa phơi bình và tráng men")]
+    public bool coBuocVeHoaTiet = true;
+    [Tooltip("Cho mở / đóng cửa hông nhà (ra lò nung) và cổng chính")]
+    public bool choMoCua = true;
+
     [Tooltip("Tick để khối đất nằm sẵn trên bàn xoay như cũ (thử nhanh phần vuốt gốm)")]
     public bool thuVuotNgay = false;
     [Tooltip("Danh hiệu cao nhất khi nung đạt và độ giống từ mức này trở lên")]
@@ -34,6 +39,9 @@ public class NoiLuong : MonoBehaviour
     void Start()
     {
         batDau = Time.time;
+        if (FindAnyObjectByType<ChuDeDoc>() == null) gameObject.AddComponent<ChuDeDoc>();   // mọi chữ nổi to, đậm, dễ đọc
+        if (coBuocVeHoaTiet && FindAnyObjectByType<VeHoaTiet>() == null) gameObject.AddComponent<VeHoaTiet>();   // bước vẽ hoa tiết trước tráng men
+        if (choMoCua) CanhCua.GanTatCa();                                                                       // cửa hông ra lò nung + cổng chính
         bocDat = FindAnyObjectByType<BocDat>();
         bangVuotGom = FindAnyObjectByType<ClayFinishPanel>();
         trangMen = FindAnyObjectByType<TrangMen>();
@@ -121,18 +129,16 @@ public class NoiLuong : MonoBehaviour
 
         dat.transform.SetPositionAndRotation(cho, huong);
         if (vatLieu != null) dat.GetComponent<Renderer>().sharedMaterial = vatLieu;   // giữ đúng màu đất người chơi vừa bê
+        // cục đất bị bẹp vì làm rơi lúc bê: khối đất vuốt cũng bẹp đúng như vậy
+        var giuCuc = cuc != null ? cuc.GetComponent<GiuKhongMat>() : null;
+        if (giuCuc != null && giuCuc.HeSoBep < 0.995f) bangVuotGom.clay.LamBep(giuCuc.HeSoBep);
         dat.SetActive(true);
         var than = dat.GetComponent<Rigidbody>();
         if (than != null) { than.linearVelocity = Vector3.zero; than.angularVelocity = Vector3.zero; }
 
         // Người chơi đặt thẳng lên bàn xoay: gắn luôn đất vào mâm
         if (bocDat.DatLenBanXoay && GanVaoMam())
-        {
-            if (bangVuotGom.wheel != null)
-                chuBanXoay = BangChu.Tao("ChuBanXoay", bangVuotGom.wheel.transform.position + Vector3.up * 1.2f);
-            if (chuBanXoay != null) chuBanXoay.Viet("Bật bàn quay, vuốt cho đất tròn đều rồi vuốt theo phiếu");
-            return;
-        }
+            return;                                   // bảng điểm cạnh khối đất sẽ hướng dẫn bật bàn và vuốt
 
         // Chỉ đường sang bàn xoay
         Vector3 mam = bangVuotGom.wheel != null ? bangVuotGom.wheel.transform.position : dat.transform.position;
@@ -153,7 +159,8 @@ public class NoiLuong : MonoBehaviour
         {
             choLenBan = false;
             if (dauBanXoay != null) Destroy(dauBanXoay.gameObject);
-            if (chuBanXoay != null) chuBanXoay.Viet("Bật bàn quay, vuốt cho đất tròn đều rồi vuốt theo phiếu");
+            if (chuBanXoay != null) { Destroy(chuBanXoay.gameObject); chuBanXoay = null; }   // từ đây bảng điểm cạnh khối đất hướng dẫn tiếp
+            if (bocDat != null && bocDat.Bang != null) bocDat.Bang.Viet("");                // cất chữ "Đất được nhồi kỹ..." trên tấm bạt
         }
         // Đã bắt đầu vuốt thì cất chữ
         if (!choLenBan && chuBanXoay != null && bangVuotGom.clay != null && bangVuotGom.clay.Meo <= 0f)

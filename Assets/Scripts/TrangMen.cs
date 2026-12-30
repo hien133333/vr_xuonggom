@@ -17,6 +17,8 @@ public class TrangMen : MonoBehaviour
     [Header("Các món liên quan")]
     [Tooltip("Vật có script Phoi Binh, để biết bình đã khô chưa")]
     public PhoiBinh phoiBinh;
+    [Tooltip("Bước vẽ hoa tiết (nằm giữa phơi và tráng men). Để trống thì tự tìm; không có thì bỏ qua")]
+    public VeHoaTiet veHoaTiet;
     [Tooltip("Các chum đựng men: SM_ChumMen. Để trống thì lúc Play script tự tìm")]
     public Transform[] chumMen;
     [Tooltip("Mặt giá xoay để đặt bình cho ráo men: SM_GiaXoay")]
@@ -98,9 +100,11 @@ public class TrangMen : MonoBehaviour
         if (chumMen.Length == 0) { Debug.LogError("Chưa có chum men nào. Hãy kéo model 29_ChumMen vào scene", this); yield break; }
         PhaMen();
         while (!phoiBinh.DaXong) yield return null;                     // chờ phơi khô
+        if (veHoaTiet == null) veHoaTiet = FindAnyObjectByType<VeHoaTiet>();
+        while (veHoaTiet != null && veHoaTiet.isActiveAndEnabled && !veHoaTiet.DaXong) yield return null;   // chờ vẽ hoa tiết xong (vẽ dưới men)
 
         ChuanBiBinh();
-        phoiBinh.Bang.Viet("Bình khô rồi, cầm lên đem đi tráng men");
+        if (veHoaTiet == null) phoiBinh.Bang.Viet("Bình khô rồi, cầm lên đem đi tráng men");
         while (!daCam) yield return null;
 
         phoiBinh.Bang.Viet("");
