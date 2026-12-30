@@ -12,8 +12,9 @@ public class BangNoi : MonoBehaviour
     public float cachMat = 0.7f;
     public float caoHonDo = 14f;
     public float anKhiXa = 3f;              // đứng xa chỗ làm việc quá thì ẩn
+    public float lechNgang = 0f;            // lệch sang trái (âm) / phải (dương) bao nhiêu độ so với chỗ làm việc, để khỏi che
 
-    TextMeshPro chu;
+    public TextMeshPro chu;
     Transform nen;
 
     public static BangNoi Tao(Transform choLamViec, string ten = "BangNoi")
@@ -27,6 +28,7 @@ public class BangNoi : MonoBehaviour
         b.chu.alignment = TextAlignmentOptions.Center;
         b.chu.textWrappingMode = TextWrappingModes.Normal;
         b.chu.lineSpacing = 8f;
+        b.chu.isOverlay = true;                 // vẽ đè lên mọi thứ: cái bình hay tay cầm ở gần cũng không che mất chữ
         ChuDeDoc.chiLamDep.Add(b.chu);
         ChuDeDoc.LamDep(b.chu);
         b.TaoNen();
@@ -40,7 +42,8 @@ public class BangNoi : MonoBehaviour
 
     void TaoNen()
     {
-        var sh = Shader.Find("Universal Render Pipeline/Unlit");
+        var sh = Shader.Find("UI/Default");                                   // cho phép vẽ đè (không bị vật ở gần che)
+        if (sh == null) sh = Shader.Find("Universal Render Pipeline/Unlit");
         if (sh == null) return;
         var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
         q.name = "Nen";
@@ -52,7 +55,8 @@ public class BangNoi : MonoBehaviour
         m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         m.SetFloat("_ZWrite", 0f);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        m.renderQueue = 2990;
+        m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+        m.renderQueue = 3990;                                                  // vẽ trước chữ, sau mọi vật
         Color mau = new Color(0.06f, 0.05f, 0.04f, 0.78f);
         m.SetColor("_BaseColor", mau);
         m.color = mau;
@@ -77,7 +81,9 @@ public class BangNoi : MonoBehaviour
         Vector3 phai = Vector3.Cross(Vector3.up, huong);
         if (phai.sqrMagnitude < 0.0001f) phai = mat.transform.right;
         huong = Quaternion.AngleAxis(-caoHonDo, phai.normalized) * huong;
-        Vector3 den = viTriMat + huong * cachMat;
+        if (lechNgang != 0f) huong = Quaternion.AngleAxis(lechNgang, Vector3.up) * huong;
+        float xaViec = Vector3.Distance(viTriMat, choLamViec.position);
+        Vector3 den = viTriMat + huong * Mathf.Clamp(Mathf.Min(cachMat, xaViec * 0.7f), 0.35f, cachMat);   // đứng sát bình thì bảng lại gần mắt hơn bình
         float muot = 1f - Mathf.Exp(-6f * Time.deltaTime);
         transform.position = (transform.position - den).sqrMagnitude > 1f ? den : Vector3.Lerp(transform.position, den, muot);
         transform.rotation = Quaternion.LookRotation(transform.position - viTriMat);

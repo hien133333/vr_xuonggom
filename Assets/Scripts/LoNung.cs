@@ -104,6 +104,16 @@ public class LoNung : MonoBehaviour
                   $"bỏ qua tráng men = {khongCanTrangMen}, chỗ đặt bình tại {choDatBinh.transform.position}");
 
         Vector3 tren = Bao(transform).center + Vector3.up * (Bao(transform).extents.y + 0.35f);
+        // chữ hướng dẫn đặt ngay trên cần lửa + kim nhiệt (ngang tầm mắt), vừa nhìn kim vừa đọc chữ
+        Transform moc = kimNhiet != null ? kimNhiet : canLua;
+        if (moc != null)
+        {
+            Bounds bc = Bao(moc);
+            if (canLua != null) bc.Encapsulate(Bao(canLua));
+            Vector3 raNgoai = Vector3.ProjectOnPlane(bc.center - Bao(transform).center, Vector3.up);
+            raNgoai = raNgoai.sqrMagnitude > 0.0001f ? raNgoai.normalized : Vector3.zero;
+            tren = new Vector3(bc.center.x, bc.max.y + 0.3f, bc.center.z) + raNgoai * 0.15f;
+        }
         bang = BangChu.Tao("ChuLoNung", tren);
         bang.Viet("");
     }
@@ -118,6 +128,8 @@ public class LoNung : MonoBehaviour
             dau = DauCho.Tao("DauChoLoNung", cho);
             CapNhatSocket();
         }
+
+        TuNhanBinh();
 
         var kb = Keyboard.current;
         bool giuPhimLua = kb != null && kb[phimGiuLua].isPressed;
@@ -156,6 +168,33 @@ public class LoNung : MonoBehaviour
         CapNhatChu();
     }
 
+    /// <summary>
+    /// Bình đã được thả vào trong lò (gần chỗ đặt bình, không còn ai cầm) mà chỗ đặt bình chưa hút được
+    /// (do va chạm, do bình đứng lệch...) thì lò tự nhận bình luôn, khỏi phải bấm phím 6.
+    /// </summary>
+    void TuNhanBinh()
+    {
+        if (trangThai != TrangThai.ChoBinh || !CuaMo || CoBinh || choDatBinh == null) return;
+        if (binhLo == null)
+        {
+            var panel = FindAnyObjectByType<ClayFinishPanel>();
+            if (panel == null || panel.clay == null) return;
+            binhLo = panel.clay.GetComponent<XRGrabInteractable>();
+            if (binhLo == null) return;
+        }
+        if (binhLo.isSelected) return;                                   // tay còn đang cầm thì chưa nhận
+        Vector3 cach = binhLo.transform.position - choDatBinh.transform.position;
+        if (new Vector2(cach.x, cach.z).magnitude > tamTuNhan || Mathf.Abs(cach.y) > 0.6f) return;
+        binhLo.enabled = true;
+        binhLo.transform.position = choDatBinh.transform.position;
+        binhLo.interactionManager.SelectEnter((IXRSelectInteractor)choDatBinh, (IXRSelectInteractable)binhLo);
+        Debug.Log("[Lò nung] Bình đã thả trong lò, lò tự nhận bình");
+    }
+
+    [Tooltip("Thả bình cách chỗ đặt bình trong lò trong khoảng này (mét) thì lò tự nhận bình")]
+    public float tamTuNhan = 0.8f;
+    XRGrabInteractable binhLo;
+
     bool CoBinh => choDatBinh != null && choDatBinh.hasSelection;
 
     public void DoiCua()
@@ -176,6 +215,7 @@ public class LoNung : MonoBehaviour
         var binh = panel != null && panel.clay != null ? panel.clay.GetComponent<XRGrabInteractable>() : null;
         if (binh == null) { BaoTam("Không tìm thấy bình"); return; }
         var ql = binh.interactionManager;
+        binh.enabled = true;                                            // bình đang bị khoá cầm (nằm trên giá) thì mở ra để đặt vào lò được
         if (binh.isSelected) ql.CancelInteractableSelection((IXRSelectInteractable)binh);   // nhấc khỏi bàn xoay / giá
         binh.transform.position = choDatBinh.transform.position;
         ql.SelectEnter((IXRSelectInteractor)choDatBinh, (IXRSelectInteractable)binh);
@@ -222,7 +262,9 @@ public class LoNung : MonoBehaviour
     void CapNhatSocket()
     {
         if (choDatBinh != null)
-            choDatBinh.socketActive = trangThai != TrangThai.ChuaMo && trangThai != TrangThai.DangNung && CuaMo;
+            // Tắt socket là XRI tự nhả bình ra ngay, nên khi đã có bình trong lò thì giữ socket bật
+            // (đóng cửa, đang nung vẫn giữ bình). Chưa có bình thì chỉ nhận bình khi cửa mở.
+            choDatBinh.socketActive = trangThai != TrangThai.ChuaMo && (CuaMo || CoBinh || trangThai == TrangThai.DangNung);
     }
 
     void BaoTam(string s) { thongBao = s; hetThongBao = Time.time + 2.5f; }

@@ -855,7 +855,7 @@ MonoBehaviour:
   coChuBang: 0.22
   anBangKhiXa: 2.2
   chuCachMat: 0.7
-  chuCaoHonDo: 16
+  bangCaoHonDo: 26
   anChuTayCam: 1
   hienPhim: 1
   phanDatThua: 0
@@ -867,6 +867,9 @@ MonoBehaviour:
   phieuTheoTay: 0
   phieuTrenTay: 0.14
   coPhieuTheoTay: 0.6
+  canMoLong: 0.9
+  lechCaoChoPhep: 0.08
+  giuCaoTrong: 0.04
 --- !u!1001 &230718815
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3213,10 +3216,10 @@ MonoBehaviour:
   nhietMax: 1400
   vungXanhTu: 1200
   vungXanhDen: 1280
-  tocDoTang: 260
-  tocDoGiam: 140
-  daoDong: 60
-  thoiGianNung: 25
+  tocDoTang: 120
+  tocDoGiam: 60
+  daoDong: 25
+  thoiGianNung: 35
   canTrongVung: 10
   khongCanTrangMen: 1
   phimCua: 47
@@ -3226,6 +3229,7 @@ MonoBehaviour:
   khiXong:
     m_PersistentCalls:
       m_Calls: []
+  tamTuNhan: 0.8
 --- !u!4 &1202565418 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -3695648551503300754, guid: 0dcb6beb59863cf4ea0e70494f328e98, type: 3}

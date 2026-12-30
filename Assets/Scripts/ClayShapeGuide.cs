@@ -176,6 +176,7 @@ public class ClayShapeGuide : MonoBehaviour
         scoreText.alignment = TextAlignmentOptions.Center;
         scoreText.textWrappingMode = TextWrappingModes.Normal;
         scoreText.lineSpacing = 8f;                        // các dòng cách nhau rõ ràng, không chồng lên nhau
+        scoreText.isOverlay = true;                        // vẽ đè: khối đất, tay cầm ở gần không che mất chữ
         ChuDeDoc.chiLamDep.Add(scoreText);
         ChuDeDoc.LamDep(scoreText);
         TaoNenChu();
@@ -185,7 +186,8 @@ public class ClayShapeGuide : MonoBehaviour
     /// <summary>Tấm nền tối mờ phía sau chữ: chữ nổi rõ trên mọi nền (gạch, tường, tay cầm).</summary>
     void TaoNenChu()
     {
-        var sh = Shader.Find("Universal Render Pipeline/Unlit");
+        var sh = Shader.Find("UI/Default");                // cho phép vẽ đè lên mọi vật
+        if (sh == null) sh = Shader.Find("Universal Render Pipeline/Unlit");
         if (sh == null) return;
         var nen = GameObject.CreatePrimitive(PrimitiveType.Quad);
         nen.name = "NenChuVuotGom";
@@ -197,7 +199,8 @@ public class ClayShapeGuide : MonoBehaviour
         m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         m.SetFloat("_ZWrite", 0f);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        m.renderQueue = 2990;                              // vẽ trước chữ
+        m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+        m.renderQueue = 3990;                              // vẽ trước chữ, sau mọi vật
         Color mau = new Color(0.06f, 0.05f, 0.04f, 0.75f);
         m.SetColor("_BaseColor", mau);
         m.color = mau;
@@ -275,6 +278,12 @@ public class ClayShapeGuide : MonoBehaviour
         float tiLeCao = 2f * CaoTrenRong[k];                       // chiều cao / bán kính lớn nhất
         float s = Mathf.Pow(theTich / (tiLeCao * p2), 1f / 3f);   // bán kính lớn nhất của dáng mẫu (mét)
 
+        CaoMau = tiLeCao * s;                                       // chiều cao bình mẫu (mét), đúng tỉ lệ hiện vật
+        // nới giới hạn của khối đất để dáng mẫu luôn vuốt tới được (không bị chặn chiều cao / bề ngang)
+        clay.maxHeight = Mathf.Max(clay.maxHeight, CaoMau * 1.15f);
+        float lonNhatMau = 0f; foreach (float d in dang) lonNhatMau = Mathf.Max(lonNhatMau, d);
+        clay.maxRadius = Mathf.Max(clay.maxRadius, s * lonNhatMau * 1.1f);
+
         target = new float[n];
         float nhoNhat = float.MaxValue;
         for (int i = 0; i < n; i++)
@@ -282,11 +291,33 @@ public class ClayShapeGuide : MonoBehaviour
             float t = (float)i / (n - 1) * (dang.Length - 1);
             int a = Mathf.FloorToInt(t), b = Mathf.Min(a + 1, dang.Length - 1);
             float f = Mathf.Lerp(dang[a], dang[b], t - a);
-            target[i] = Mathf.Min(s * f, clay.maxRadius * 0.95f);
+            target[i] = s * f;
             nhoNhat = Mathf.Min(nhoNhat, target[i]);
         }
+        // chiều cao mẫu tính đúng như cách khối đất tự tính (thể tích / trung bình r²):
+        // vuốt khớp hết các vòng thì chiều cao cũng tự khớp
+        float t2 = 0f; foreach (float r in target) t2 += r * r; t2 /= n;
+        if (t2 > 0f) CaoMau = theTich / t2;
+        if (caoGocMin < 0f) { caoGocMin = clay.minHeight; caoGocMax = clay.maxHeight; }
+        clay.maxHeight = Mathf.Max(clay.maxHeight, CaoMau * 1.15f);
+        if (daKhoaCao) KhoaCao();
         // cổ bình sóng nước rất thon: cho đất được bóp nhỏ hơn mức mặc định
         clay.minRadius = Mathf.Min(clay.minRadius, nhoNhat * 0.8f);
+    }
+
+    void LamLaiMau()
+    {
+        BuildTarget();
+        if (lines == null) return;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (lines[i] == null) continue;
+            for (int k = 0; k < CirclePoints; k++)
+            {
+                float a = k / (float)CirclePoints * Mathf.PI * 2f;
+                lines[i].SetPosition(k, new Vector3(Mathf.Cos(a) * target[i], 0f, Mathf.Sin(a) * target[i]));
+            }
+        }
     }
 
     void BuildLines()
@@ -424,7 +455,8 @@ public class ClayShapeGuide : MonoBehaviour
         BuildTarget();
         BuildLines();
         DaChonPhieu = true;
-        if (thePhieu != null) foreach (var t in thePhieu) if (t != null) Destroy(t);
+        // tắt ngay rồi xoá sau 1 giây: để tay cầm buông phiếu xong xuôi, khỏi báo lỗi "object has been destroyed"
+        if (thePhieu != null) foreach (var t in thePhieu) if (t != null) { t.SetActive(false); Destroy(t, 1f); }
         thePhieu = null;
         Debug.Log("[Vuốt gốm] Người chơi chọn phiếu: " + OrderName);
     }
@@ -466,8 +498,8 @@ public class ClayShapeGuide : MonoBehaviour
             var bam = goc.AddComponent<XRSimpleInteractable>();
             int so = i;
             bam.selectEntered.AddListener(_ => ChonPhieu(so));
-            bam.hoverEntered.AddListener(_ => goc.transform.localScale = Vector3.one * 1.12f);
-            bam.hoverExited.AddListener(_ => goc.transform.localScale = Vector3.one);
+            bam.hoverEntered.AddListener(_ => { if (goc != null) goc.transform.localScale = Vector3.one * 1.12f; });
+            bam.hoverExited.AddListener(_ => { if (goc != null) goc.transform.localScale = Vector3.one; });   // phiếu đã bị xoá thì thôi
         }
     }
 
@@ -519,6 +551,11 @@ public class ClayShapeGuide : MonoBehaviour
         if (clay == null) return;
         if (!DaChonPhieu) { ChoChonPhieu(); return; }
         if (target == null) return;
+        // đất bị hụt (ấn mạnh văng bớt, cắt K...): tính lại dáng mẫu theo lượng đất còn lại,
+        // để vẫn vuốt được đúng CẢ bề ngang lẫn chiều cao
+        if (!clay.locked && TheTichMau > 0f && clay.TheTich < TheTichMau * 0.97f) LamLaiMau();
+        // đạt chiều cao lần đầu: từ đó giữ chiều cao luôn đạt, chỉ còn chỉnh bề ngang từng vòng
+        if (!clay.locked && !daKhoaCao && CaoMau > 0f && CaoKhop) KhoaCao();
         int n = clay.rings, matched = 0, soVongVe = 0;
         Camera matNhin = Camera.main;
         Vector3 phaiCuc = matNhin != null ? transform.InverseTransformDirection(matNhin.transform.right) : Vector3.right;
@@ -567,6 +604,7 @@ public class ClayShapeGuide : MonoBehaviour
                 string mauPhan = dat ? "#7CF08A" : "#FFFFFF";
                 scoreText.text = $"<b>{OrderName}</b>\n"
                                + $"<color={mauPhan}>Giống mẫu: <b>{Mathf.RoundToInt(Percent)}%</b>{(dat ? "  ĐẠT" : $"  (cần {Mathf.RoundToInt(passPercent)}%)")}</color>"
+                               + $"\n<color={(CaoKhop ? "#7CF08A" : "#FF8080")}>Chiều cao: {Cm(clay.height)} / {Cm(CaoMau)} cm{(CaoKhop ? "  ĐẠT" : "")}</color>"
                                + (Hint.Length > 0 ? "\n<color=#FFD966>" + Hint + "</color>" : "")
                                + (hienPhim ? "\n<size=60%><color=#BBBBBB>, bóp   . kéo   / mở lòng   - = chọn tầng</color></size>" : "");
                 scoreText.color = Color.white;
@@ -579,7 +617,40 @@ public class ClayShapeGuide : MonoBehaviour
     /// <summary>Đã mở lòng đủ chưa (bình phải rỗng thì mới đựng được).</summary>
     public bool DaMoLong => clay != null && clay.opening >= canMoLong;
 
-    public bool Passed => Percent >= passPercent && !DatThua && DaMoLong;
+    public bool Passed => Percent >= passPercent && !DatThua && DaMoLong && CaoKhop;
+
+    /// <summary>Chiều cao bình mẫu (mét).</summary>
+    public float CaoMau { get; private set; }
+    [Tooltip("Chiều cao được lệch tối đa bao nhiêu so với mẫu. 0,08 = 8%")]
+    [Range(0.02f, 0.3f)] public float lechCaoChoPhep = 0.08f;
+    /// <summary>Đất cao hơn (dương) / thấp hơn (âm) mẫu bao nhiêu mét.</summary>
+    public float LechCao => clay != null ? clay.height - CaoMau : 0f;
+    [Tooltip("Đạt chiều cao rồi thì giữ chiều cao trong khoảng này quanh mẫu (0,04 = ±4%), bóp / kéo vòng nào cũng không làm hỏng chiều cao")]
+    [Range(0f, 0.1f)] public float giuCaoTrong = 0.04f;
+    bool daKhoaCao;
+    float caoGocMin = -1f, caoGocMax = -1f;
+
+    /// <summary>Giữ chiều cao đất quanh chiều cao mẫu (gọi khi đã đạt chiều cao lần đầu).</summary>
+    void KhoaCao()
+    {
+        daKhoaCao = true;
+        clay.minHeight = CaoMau * (1f - giuCaoTrong);
+        clay.maxHeight = CaoMau * (1f + giuCaoTrong);
+        clay.height = Mathf.Clamp(clay.height, clay.minHeight, clay.maxHeight);
+    }
+
+    /// <summary>Bấm Làm lại: bỏ giữ chiều cao, trả giới hạn cũ cho khối đất.</summary>
+    public void MoKhoaCao()
+    {
+        daKhoaCao = false;
+        if (caoGocMin >= 0f && clay != null)
+        {
+            clay.minHeight = caoGocMin;
+            clay.maxHeight = Mathf.Max(caoGocMax, CaoMau * 1.15f);
+        }
+    }
+
+    public bool CaoKhop => CaoMau <= 0f || Mathf.Abs(LechCao) <= Mathf.Max(0.008f, CaoMau * lechCaoChoPhep);
 
     /// <summary>
     /// Chia bình làm 3 vùng (đáy, thân, miệng). Cộng độ lệch của các tầng chưa khớp trong từng vùng,
@@ -618,7 +689,24 @@ public class ClayShapeGuide : MonoBehaviour
             float d = Mathf.Abs(clay.radii[i] - target[i]);
             if (d > matchTolerance && d > xauNhat) { xauNhat = d; xau = i; }
         }
-        if (xau < 0) return "Khớp hết các vòng rồi! Bấm Hoàn thành";
+        if (xau < 0)
+        {
+            // mọi vòng đã khớp (trong mức cho phép) nhưng chiều cao vẫn lệch:
+            // chỉ đúng vòng còn hơi to (đất thấp) / hơi nhỏ (đất cao) để chỉnh nốt
+            if (!CaoKhop)
+            {
+                int vc = -1; float lech = 0f;
+                for (int i = 0; i < n; i += buoc)
+                {
+                    float d = clay.radii[i] - target[i];
+                    if (LechCao < 0f ? d > lech : d < lech) { lech = d; vc = i; }
+                }
+                string lam = LechCao < 0f ? "BÓP VÀO thêm một chút (đất dâng cao lên)" : "KÉO RA thêm một chút (đất thấp xuống)";
+                return $"Bước 3/3 · Các vòng gần khớp, còn CHIỀU CAO: đất {Cm(clay.height)} cm / mẫu {Cm(CaoMau)} cm\n"
+                     + (vc >= 0 ? $"→ vòng {SoCuaVong(vc)}: {lam}" : $"→ {(LechCao < 0f ? bop : keo)} nhẹ ở các vòng");
+            }
+            return "Khớp hết các vòng và chiều cao rồi! Bấm Hoàn thành";
+        }
         float dx = clay.radii[xau] - target[xau];
         string chuyen = chon < 0 ? (hienPhim ? "chọn vòng đó (phím - =)" : "chỉ tia vào vòng đó")
                       : (xau > chon ? (hienPhim ? "bấm = để lên" : "chỉ tia lên") : (hienPhim ? "bấm - để xuống" : "chỉ tia xuống"));

@@ -110,6 +110,7 @@ public class ClayFinishPanel : MonoBehaviour
             else if (canFinish) finishLabel.text = "Hoàn thành";
             else if (!guide.DaMoLong) finishLabel.text = "Chưa mở lòng";
             else if (guide.DatThua) finishLabel.text = "Còn đất thừa";
+            else if (!guide.CaoKhop) finishLabel.text = "Sai chiều cao";
             else finishLabel.text = $"Cần đạt {Mathf.RoundToInt(guide.passPercent)}%";
         }
 
@@ -209,6 +210,7 @@ public class ClayFinishPanel : MonoBehaviour
     {
         if (Finished) return;   // đã hoàn thành (đem đi phơi, tráng men, nung) thì không làm lại được nữa
         clay.ResetShape();
+        if (guide != null) guide.MoKhoaCao();
         while (cucVang.Count > 0) { var cu = cucVang.Dequeue(); if (cu != null) Destroy(cu); }   // dọn đất văng
         Finished = false;
     }

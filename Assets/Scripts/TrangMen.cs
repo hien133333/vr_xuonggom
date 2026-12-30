@@ -129,6 +129,7 @@ public class TrangMen : MonoBehaviour
         yield return LauChan();
 
         DaXong = true;
+        camBinh.enabled = true;                                         // cầm được bình để mang ra lò nung
         Bang.Viet("Tráng men xong, đem đi nung!");
         Debug.Log("Xong bước tráng men: " + TenMenDaChon);
         khiXong.Invoke();
@@ -138,6 +139,7 @@ public class TrangMen : MonoBehaviour
     void PhaMen()
     {
         matMen = new Renderer[chumMen.Length];
+        voChum = new Collider[chumMen.Length];
         for (int i = 0; i < chumMen.Length; i++)
         {
             foreach (Renderer r in chumMen[i].parent.GetComponentsInChildren<Renderer>())
@@ -150,6 +152,7 @@ public class TrangMen : MonoBehaviour
             ten.Viet(tenMen[i % tenMen.Length]);
 
             var vo = new GameObject("VoChum" + (i + 1)).AddComponent<CapsuleCollider>();
+            voChum[i] = vo;
             vo.transform.position = chumMen[i].position;
             vo.center = Vector3.up * 0.28f;
             vo.radius = 0.28f;
@@ -269,14 +272,25 @@ public class TrangMen : MonoBehaviour
         return new Vector3(b.center.x, b.max.y, b.center.z);
     }
 
+    Collider[] voChum;                    // vỏ va chạm của từng chum men
+
     void KhiCam(SelectEnterEventArgs e)
     {
         daCam = true;
+        if (voChum != null) foreach (var v in voChum) if (v != null) v.enabled = true;   // vớt bình ra rồi thì bật lại vỏ chum
     }
 
     void KhiTha(SelectExitEventArgs e)
     {
         if (!isActiveAndEnabled || dangRoi || e.isCanceled) return;
+        if (DaXong)
+        {
+            // tráng men xong: thả vào lò thì chỗ đặt bình trong lò tự giữ; thả chỗ khác thì bình rơi xuống, nhặt lại được
+            foreach (var s in FindObjectsByType<XRSocketInteractor>(FindObjectsSortMode.None))
+                if (s.socketActive && s.isActiveAndEnabled && Vector3.Distance(s.transform.position, binh.position) < 0.45f) return;
+            StartCoroutine(XuongDat(binh.position));
+            return;
+        }
         int i = ChumGan(binh.position, 0.34f);
         Vector3 cachGia = binh.position - TamGia();
         cachGia.y = 0f;
@@ -294,10 +308,10 @@ public class TrangMen : MonoBehaviour
             yield return Bay(matNuoc + Vector3.up * 0.1f, 0.3f);
             yield return Bay(matNuoc + Vector3.down * (dang.height + 0.01f), 1.2f);
         }
-        yield return Bay(matNuoc + Vector3.up * 0.2f, 0.8f);
-        Vector3 canhChum = CanhChum(giua) + Vector3.up * (matNuoc.y + 0.2f);
-        yield return Bay(canhChum, 0.5f);                               // sang ngang trước rồi mới hạ, khỏi xuyên qua thành chum
-        yield return XuongDat(canhChum);
+        // nhúng xong: bình nổi lên, miệng ló khỏi mặt men, nằm yên trong chum chờ người chơi tự tay vớt ra
+        yield return Bay(matNuoc + Vector3.down * Mathf.Max(0f, dang.height - 0.05f), 0.6f);
+        if (voChum != null && i < voChum.Length && voChum[i] != null) voChum[i].enabled = false;   // vỏ chum không chắn tia tay khi vớt bình
+        camBinh.enabled = true;
     }
 
     /// <summary>Chỗ trống trên sàn cạnh chum, ưu tiên phía người chơi đứng, không đè lên chum khác.</summary>

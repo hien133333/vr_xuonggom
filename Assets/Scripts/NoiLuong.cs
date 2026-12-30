@@ -32,7 +32,8 @@ public class NoiLuong : MonoBehaviour
     LoNung loNung;
     XRGrabInteractable camDat;
     DauCho dauBanXoay;
-    BangChu chuBanXoay, phieu;
+    BangChu chuBanXoay;
+    BangNoi phieu;
     float batDau;
     bool choLenBan;
 
@@ -224,14 +225,15 @@ public class NoiLuong : MonoBehaviour
             $"Thời gian: {phut} phút {giay} giây\n" +
             $"<color=#F0C040><b>{danhHieu}</b></color>";
 
-        Vector3 viTri = loNung.transform.position + Vector3.up * 3.2f;
-        if (Camera.main != null)
-        {
-            Vector3 mat = Camera.main.transform.position;
-            viTri = Vector3.Lerp(mat, loNung.transform.position, 0.5f);
-            viTri.y = mat.y + 0.3f;
-        }
-        phieu = BangChu.Tao("PhieuHoanThanh", viTri);
+        // phiếu tổng kết: bảng nổi có nền tối, chữ vẽ đè lên mọi thứ (không bị tường lò che, không chồng chữ),
+        // luôn ở trước mặt người chơi
+        if (phieu != null) Destroy(phieu.gameObject);
+        phieu = BangNoi.Tao(loNung.transform, "PhieuHoanThanh");
+        phieu.anKhiXa = 1000f;                                          // đi đâu cũng thấy
+        phieu.cachMat = 0.8f;
+        phieu.caoHonDo = 6f;
+        phieu.chu.fontSize = 0.17f;
+        phieu.chu.rectTransform.sizeDelta = new Vector2(0.7f, 0.55f);
         phieu.Viet(noiDung);
         Debug.Log("[Tổng kết] " + noiDung.Replace("\n", " | "));
     }

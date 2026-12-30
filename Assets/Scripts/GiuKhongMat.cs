@@ -276,6 +276,7 @@ public class GiuKhongMat : MonoBehaviour
         if (cam == null) return;
         var ai = cam.isSelected && cam.interactorsSelecting.Count > 0 ? cam.interactorsSelecting[0] : null;
         if (ai == null || ai is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor) { demKet = 0f; return; }
+        if (cam.movementType != UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable.MovementType.VelocityTracking) { demKet = 0f; return; }
 
         Vector3 tay = ai.GetAttachTransform(cam).position;
         Vector3 vat = hinh != null ? hinh.bounds.center : transform.position;
@@ -283,7 +284,8 @@ public class GiuKhongMat : MonoBehaviour
         if (demKet >= giayKet && cam.interactionManager != null)
         {
             demKet = 0f;
-            cam.interactionManager.CancelInteractableSelection(
+            // thả ra như người chơi tự buông tay (không phải "huỷ"), để các bước phơi / vẽ / tráng men vẫn nhận là đã thả
+            cam.interactionManager.SelectExit(ai,
                 (UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable)cam);   // tuột khỏi tay, rơi xuống ngay chỗ bị kẹt
             Debug.Log($"[Giữ không mất] {name} bị vật cản giữ lại, tuột khỏi tay");
         }
@@ -296,6 +298,12 @@ public class GiuKhongMat : MonoBehaviour
         if (hinh == null) hinh = GetComponentInChildren<Renderer>();
         if (cam == null) cam = GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
         if (cam != null && !daCaiCam) CaiCachCam();
+        if (lathe == null) lathe = GetComponent<ClayLathe>();
+        // bình đã vuốt xong (đã khoá dáng): cầm kiểu "dịch thẳng tới tay", không bị kệ, bàn chặn lại,
+        // để đặt lên giàn phơi, giá xoay, chum men cho dễ (các bước đó tự đặt bình vào đúng chỗ)
+        if (cam != null && !cam.isSelected && lathe != null && lathe.locked
+            && cam.movementType != UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable.MovementType.Instantaneous)
+            cam.movementType = UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable.MovementType.Instantaneous;
         if (cam != null && cam.isSelected) return;              // đang cầm, đang gắn trên bàn xoay / trong lò: để yên
 
         float day = hinh != null ? hinh.bounds.min.y : transform.position.y;
