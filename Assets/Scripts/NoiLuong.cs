@@ -33,7 +33,6 @@ public class NoiLuong : MonoBehaviour
     XRGrabInteractable camDat;
     DauCho dauBanXoay;
     BangChu chuBanXoay;
-    BangNoi phieu;
     float batDau;
     bool choLenBan;
 
@@ -216,25 +215,21 @@ public class NoiLuong : MonoBehaviour
                         : doGiong >= mucNgheNhan ? "NGHỆ NHÂN"
                         : "THỢ LÀNH NGHỀ";
 
-        string noiDung =
-            "<b>PHIẾU HOÀN THÀNH</b>\n" +
-            $"Phiếu: {tenPhieu}\n<size=60%>{nguon}</size>\n" +
-            $"Dáng bình: {Mathf.RoundToInt(doGiong)}% giống mẫu\n" +
-            $"Men: {men}\n" +
-            $"Nung: {loNung.KetQua} ({loNung.GiayTrongVung:0}/{loNung.canTrongVung:0} giây)\n" +
-            $"Thời gian: {phut} phút {giay} giây\n" +
-            $"<color=#F0C040><b>{danhHieu}</b></color>";
+        string noiDung = $"Phiếu: {tenPhieu} | Dáng: {Mathf.RoundToInt(doGiong)}% | Men: {men} | Nung: {loNung.KetQua} | {phut} phút {giay} giây | {danhHieu}";
 
-        // phiếu tổng kết: bảng nổi có nền tối, chữ vẽ đè lên mọi thứ (không bị tường lò che, không chồng chữ),
-        // luôn ở trước mặt người chơi
-        if (phieu != null) Destroy(phieu.gameObject);
-        phieu = BangNoi.Tao(loNung.transform, "PhieuHoanThanh");
-        phieu.anKhiXa = 1000f;                                          // đi đâu cũng thấy
-        phieu.cachMat = 0.8f;
-        phieu.caoHonDo = 6f;
-        phieu.chu.fontSize = 0.17f;
-        phieu.chu.rectTransform.sizeDelta = new Vector2(0.7f, 0.55f);
-        phieu.Viet(noiDung);
+        // bảng thành tích: khung tối viền vàng, 3 ngôi sao, từng dòng thành tích, danh hiệu
+        int thuTu = bangVuotGom != null && bangVuotGom.guide != null ? (int)bangVuotGom.guide.order : 0;
+        string hoaVan = thuTu == 2 ? "Hoa nâu (màu sắt)" : "Hoa lam (cô-ban)";
+        int soSao = 1 + (loNung.Dat ? 1 : 0) + (loNung.Dat && doGiong >= mucNgheNhan ? 1 : 0);
+        var xanh = new Color(0.49f, 0.94f, 0.54f); var do_ = new Color(1f, 0.5f, 0.5f);
+        BangThanhTich.Hien("HOÀN THÀNH", $"{tenPhieu}{(string.IsNullOrEmpty(nguon) ? "" : " · " + nguon)}", soSao, new[]
+        {
+            new BangThanhTich.Dong { nhan = "Dáng bình", giaTri = $"{Mathf.RoundToInt(doGiong)}% giống mẫu", mau = Color.white },
+            new BangThanhTich.Dong { nhan = "Hoa văn", giaTri = hoaVan, mau = Color.white },
+            new BangThanhTich.Dong { nhan = "Men", giaTri = men, mau = Color.white },
+            new BangThanhTich.Dong { nhan = "Nung", giaTri = loNung.KetQua, mau = loNung.Dat ? xanh : do_ },
+            new BangThanhTich.Dong { nhan = "Thời gian", giaTri = $"{phut} phút {giay} giây", mau = Color.white },
+        }, danhHieu);
         Debug.Log("[Tổng kết] " + noiDung.Replace("\n", " | "));
     }
 }

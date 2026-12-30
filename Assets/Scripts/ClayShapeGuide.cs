@@ -99,8 +99,10 @@ public class ClayShapeGuide : MonoBehaviour
     TextMeshPro[] soVong;
     bool daCatBang, daGhiChoKhoa;
     Vector3 viTriKhoa;
-    [Tooltip("Hiện dòng nhắc phím (khi thử trên máy tính). Tắt đi khi quay video trên kính")]
-    public bool hienPhim = true;
+    public enum CheDoPhim { TuDong, LuonHienPhim, LuonHienNutTayCam }
+    [Tooltip("Tự động: đeo kính thì ghi nút tay cầm, thử trên máy tính thì ghi phím. Chọn tay nếu máy nhận sai")]
+    public CheDoPhim cheDoPhim = CheDoPhim.TuDong;
+    [HideInInspector] public bool hienPhim = true;      // tự tính mỗi khung hình theo Che Do Phim
     bool dichChu;
     WheelSpin banXoay;
 
@@ -548,6 +550,7 @@ public class ClayShapeGuide : MonoBehaviour
 
     void Update()
     {
+        hienPhim = cheDoPhim == CheDoPhim.LuonHienPhim || (cheDoPhim == CheDoPhim.TuDong && ThietBi.HienPhim);
         if (clay == null) return;
         if (!DaChonPhieu) { ChoChonPhieu(); return; }
         if (target == null) return;
@@ -665,12 +668,12 @@ public class ClayShapeGuide : MonoBehaviour
         if (DatThua && clay.Meo <= 0.25f)
             return "Đất thừa: bấm K để cắt bớt";
         string bop = hienPhim ? "giữ phím ,  để BÓP VÀO" : "bóp cò để BÓP VÀO";
-        string keo = hienPhim ? "giữ phím .  để KÉO RA" : "bấm nút A để KÉO RA";
+        string keo = hienPhim ? "giữ phím .  để KÉO RA" : "bấm nút A (tay trái: X) để KÉO RA";
         if (clay.Meo > 0.25f)
             return $"Bước 1/3 · Định tâm: đất còn méo {Mathf.RoundToInt(clay.Meo * 100f)}%\n{(hienPhim ? "giữ phím , hoặc ." : "bóp cò")} ở vòng nào cũng được cho đất tròn lại";
         if (!DaMoLong)
             return $"Bước 2/3 · Mở lòng: {Mathf.RoundToInt(clay.opening / Mathf.Max(0.01f, canMoLong) * 100f)}%\n"
-                 + (hienPhim ? "giữ phím /  để khoét rỗng lòng bình" : "chỉ tia vào đất, giữ nút B để khoét rỗng lòng bình")
+                 + (hienPhim ? "giữ phím /  để khoét rỗng lòng bình" : "chỉ tia vào đất, giữ nút B (tay trái: Y) để khoét rỗng lòng bình")
                  + "\n<size=80%>(bình phải rỗng mới đựng được)</size>";
 
         int n = clay.rings, buoc = Mathf.Max(1, buocVong);

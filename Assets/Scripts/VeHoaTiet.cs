@@ -162,7 +162,8 @@ public class VeHoaTiet : MonoBehaviour
             else viec = "Bước 3/3: Chạm ngòi bút vào NÉT MỜ trên bình\n"
                       + (cachBinh > 0f ? $"ngòi bút còn cách bình {(cachBinh * 100f):0} cm: đưa lại gần hơn" : "(đưa đầu bút tới sát mặt bình là tô)");
             string mucBut = canCham ? "" : $"\n<size=80%>Mực trên bút: {Mathf.CeilToInt(mucConLai * 100f)}%  (chỉ hao khi tô lên nét hoa văn; hết thì chấm lại)</size>";
-            string phimBut = dangCamBut ? "\n<size=70%>Bàn phím: giữ U = bút lên, I = bút xuống</size>" : "";
+            bool ghiPhim = phieu != null ? phieu.hienPhim : ThietBi.HienPhim;       // đeo kính thì không nhắc phím
+            string phimBut = dangCamBut && ghiPhim ? "\n<size=70%>Bàn phím: giữ U = bút lên, I = bút xuống</size>" : "";
             bangVe.Viet($"{viec}\n<color=#FFD966>Đã tô: {phan}%</color>{mucBut}{phimBut}");
             yield return null;
         }

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.XR.Interaction.Toolkit.Attachment;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
@@ -41,6 +42,10 @@ public class PhoiDat : MonoBehaviour
     public Color mauNuocTrong = new Color(0.36f, 0.52f, 0.52f);
     [Tooltip("Màu đất lúc mới xúc sang, còn ướt")]
     public Color mauDatUot = new Color(0.42f, 0.29f, 0.2f);
+    [Tooltip("Tick: máy bơm và vòi có sẵn cạnh bể từ đầu, người chơi tự cầm đầu vòi thả vào bể lắng thì mới bơm. Bỏ tick: vòi tự hiện như cũ")]
+    public bool coVoiBom = true;
+    [Tooltip("Dời máy bơm đi bao nhiêu mét (x, y, z) nếu nó bị lấp vào tường / hàng rào")]
+    public Vector3 lechMayBom = Vector3.zero;
     [Tooltip("Việc sẽ làm khi phơi xong, ví dụ mở bước ủ đất")]
     public UnityEvent khiXong;
 
@@ -89,6 +94,130 @@ public class PhoiDat : MonoBehaviour
         DatCao(matBePhoi, DayBePhoi);
         matBePhoi.gameObject.SetActive(false);
         matNut.gameObject.SetActive(false);
+        if (coVoiBom) TaoMayBom();
+    }
+
+    // ---------- Máy bơm và vòi có sẵn trong xưởng ----------
+    Transform mayBom, dauVoi;
+    LineRenderer voiHut, voiXa;
+    Vector3 diemHut, diemXa, choDeVoi;
+    bool voiTrongBe, voiDangRoi;
+    XRGrabInteractable camVoi;
+
+    /// <summary>Máy bơm đặt sẵn sau vách giữa bể lắng và bể đánh, vòi xả gác sẵn vào bể đánh, đầu vòi hút để trên đất.</summary>
+    void TaoMayBom()
+    {
+        Bounds lang = matBeLang.GetComponent<Renderer>().bounds, danh = matBeDanh.GetComponent<Renderer>().bounds;
+        float vach = (lang.min.x + danh.max.x) * 0.5f, z = lang.min.z + 0.12f;
+        diemHut = new Vector3(vach + 0.3f, LopDatLang, z);
+        diemXa = new Vector3(vach - 0.3f, danh.max.y + 0.22f, z);
+
+        Vector3 choMay = MatDat(new Vector3(vach, 0f, Mathf.Min(lang.min.z, danh.min.z) - 0.45f) + lechMayBom);
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        var mau = lit != null ? new Material(lit) : new Material(matBePhoi.GetComponent<Renderer>().sharedMaterial);   // vật liệu đục, không trong như nước
+        mau.color = new Color(0.18f, 0.32f, 0.22f);                     // sơn xanh rêu như máy bơm cũ
+        if (mau.HasProperty("_Smoothness")) mau.SetFloat("_Smoothness", 0.35f);
+        mayBom = new GameObject("MayBom").transform;
+        mayBom.position = choMay;
+        Khoi(PrimitiveType.Cylinder, mayBom, new Vector3(0f, 0.13f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.2f, 0.16f, 0.2f), mau);   // thân bơm nằm ngang
+        Khoi(PrimitiveType.Cube, mayBom, new Vector3(0f, 0.03f, 0f), Quaternion.identity, new Vector3(0.36f, 0.06f, 0.22f), mau);              // đế
+        var mauDen = new Material(mau) { color = new Color(0.1f, 0.1f, 0.11f) };
+        Khoi(PrimitiveType.Cylinder, mayBom, new Vector3(0f, 0.27f, 0f), Quaternion.identity, new Vector3(0.05f, 0.05f, 0.05f), mauDen);       // cổ ống
+
+        var mauVoi = new Material(mau) { color = new Color(0.12f, 0.13f, 0.14f) };
+        voiXa = TaoDay("VoiXa", 0.04f, mauVoi);                         // vòi xả gác sẵn qua thành bể đánh
+        voiXa.positionCount = 20;
+        Vector3 coBom = choMay + Vector3.up * 0.3f;
+        Vector3 dinhXa = new Vector3(diemXa.x, Mathf.Max(diemXa.y, coBom.y) + 0.35f, (coBom.z + diemXa.z) * 0.5f);
+        for (int i = 0; i < 20; i++) voiXa.SetPosition(i, Cong(coBom, dinhXa, diemXa, i / 19f));
+        voiHut = TaoDay("VoiHut", 0.045f, mauVoi);
+        voiHut.positionCount = 20;
+
+        // đầu vòi hút: khúc ống cứng nằm trên đất cạnh máy, cầm lên được
+        choDeVoi = MatDat(choMay + new Vector3(0.45f, 0f, 0.05f)) + Vector3.up * 0.03f;
+        dauVoi = new GameObject("DauVoiBom").transform;
+        dauVoi.SetPositionAndRotation(choDeVoi, Quaternion.Euler(0f, 0f, 90f));
+        Khoi(PrimitiveType.Cylinder, dauVoi, Vector3.zero, Quaternion.identity, new Vector3(0.06f, 0.09f, 0.06f), mauDen);
+        var vo = dauVoi.gameObject.AddComponent<CapsuleCollider>();
+        vo.radius = 0.06f; vo.height = 0.26f;                           // vỏ to hơn ống một chút cho dễ chỉ trúng
+        var than = dauVoi.gameObject.AddComponent<Rigidbody>();
+        than.isKinematic = true; than.useGravity = false;
+        var nguoiChoi = FindAnyObjectByType<CharacterController>();
+        if (nguoiChoi != null) Physics.IgnoreCollision(vo, nguoiChoi);
+        camVoi = dauVoi.gameObject.AddComponent<XRGrabInteractable>();
+        camVoi.throwOnDetach = false;
+        camVoi.farAttachMode = InteractableFarAttachMode.Far;   // không tự bay về tay
+        camVoi.selectExited.AddListener(_ => { if (!voiDangRoi) StartCoroutine(ThaVoi()); });
+        camVoi.enabled = false;                                         // tới bước bơm mới cầm được
+        CapNhatVoi();
+    }
+
+    Vector3 MatDat(Vector3 p)
+    {
+        float y = 0f;
+        foreach (var h in Physics.RaycastAll(new Vector3(p.x, 4f, p.z), Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore))
+            if (!(h.collider is CharacterController) && (dauVoi == null || !h.collider.transform.IsChildOf(dauVoi))) y = Mathf.Max(y, h.point.y);
+        return new Vector3(p.x, y, p.z);
+    }
+
+    static void Khoi(PrimitiveType kieu, Transform cha, Vector3 cho, Quaternion xoay, Vector3 co, Material m)
+    {
+        var k = GameObject.CreatePrimitive(kieu);
+        Destroy(k.GetComponent<Collider>());
+        k.transform.SetParent(cha, false);
+        k.transform.localPosition = cho;
+        k.transform.localRotation = xoay;
+        k.transform.localScale = co;
+        k.GetComponent<Renderer>().sharedMaterial = m;
+    }
+
+    static LineRenderer TaoDay(string ten, float rong, Material m)
+    {
+        var day = new GameObject(ten).AddComponent<LineRenderer>();
+        day.sharedMaterial = m;
+        day.generateLightingData = true;
+        day.widthMultiplier = rong;
+        day.numCapVertices = 4;
+        day.numCornerVertices = 2;
+        return day;
+    }
+
+    /// <summary>Vòi hút nối từ máy bơm tới đầu vòi, võng xuống ở giữa như ống mềm.</summary>
+    void CapNhatVoi()
+    {
+        if (voiHut == null || mayBom == null || dauVoi == null) return;
+        Vector3 a = mayBom.position + new Vector3(0.12f, 0.13f, 0f), c = dauVoi.position;
+        Vector3 b = (a + c) * 0.5f + Vector3.down * Mathf.Min(0.25f, Vector3.Distance(a, c) * 0.25f);
+        if (c.y > a.y + 0.3f) b = new Vector3(b.x, Mathf.Max(b.y, c.y + 0.12f), b.z);    // vắt qua thành bể
+        b.y = Mathf.Max(b.y, 0.02f);
+        for (int i = 0; i < 20; i++) voiHut.SetPosition(i, Cong(a, b, c, i / 19f));
+    }
+
+    void LateUpdate() { if (coVoiBom) CapNhatVoi(); }
+
+    /// <summary>Thả đầu vòi: trong bể lắng thì chìm xuống đáy (bắt đầu bơm được), chỗ khác thì rơi xuống đất.</summary>
+    IEnumerator ThaVoi()
+    {
+        voiDangRoi = true;
+        Bounds lang = matBeLang.GetComponent<Renderer>().bounds;
+        Vector3 p = dauVoi.position;
+        bool trongBe = p.x > lang.min.x - 0.05f && p.x < lang.max.x + 0.05f && p.z > lang.min.z - 0.05f && p.z < lang.max.z + 0.05f;
+        Vector3 den = trongBe ? new Vector3(Mathf.Clamp(p.x, lang.min.x + 0.08f, lang.max.x - 0.08f), LopDatLang + 0.02f, Mathf.Clamp(p.z, lang.min.z + 0.08f, lang.max.z - 0.08f))
+                              : MatDat(p) + Vector3.up * 0.03f;
+        Vector3 tu = p;
+        Quaternion xoayTu = dauVoi.rotation, xoayDen = trongBe ? Quaternion.identity : Quaternion.Euler(0f, dauVoi.eulerAngles.y, 90f);
+        float tocDo = 0f, quang = Vector3.Distance(tu, den);
+        for (float t = 0f; t < 1f; )
+        {
+            if (camVoi.isSelected) { voiDangRoi = false; yield break; }
+            tocDo += 9.81f * Time.deltaTime;
+            t = quang < 0.001f ? 1f : Mathf.Min(1f, t + tocDo * Time.deltaTime / quang);
+            dauVoi.SetPositionAndRotation(Vector3.Lerp(tu, den, t), Quaternion.Slerp(xoayTu, xoayDen, t));
+            yield return null;
+        }
+        voiTrongBe = trongBe;
+        if (trongBe) diemHut = den;
+        voiDangRoi = false;
     }
 
     // Kịch bản của cả bước, đọc từ trên xuống.
@@ -138,8 +267,21 @@ public class PhoiDat : MonoBehaviour
     /// <summary>Bơm nước trong về bể đánh: nước bể lắng rút xuống, lộ lớp đất lắng dưới đáy.</summary>
     IEnumerator BomNuoc()
     {
-        ChuLang.Viet("Nước trong rồi, bơm về bể đánh");
         TaoLopDatLang();
+        if (coVoiBom && camVoi != null)
+        {
+            // người chơi tự cầm đầu vòi bơm thả vào bể lắng
+            camVoi.enabled = true;
+            var dau = DauCho.Tao("DauChoVoiBom", choDeVoi + Vector3.up * 0.3f, 0.06f);
+            ChuLang.Viet("Nước trong rồi! Cầm đầu vòi bơm (cạnh máy bơm)\nthả vào bể lắng để bơm nước về bể đánh");
+            while (!voiTrongBe || camVoi.isSelected) yield return null;
+            if (dau != null) Destroy(dau.gameObject);
+            camVoi.enabled = false;                                     // vòi nằm yên trong bể lúc bơm
+            ChuLang.Viet("Đang bơm nước trong về bể đánh");
+            yield return BomQuaVoi();
+            yield break;
+        }
+        ChuLang.Viet("Nước trong rồi, bơm về bể đánh");
 
         Bounds lang = matBeLang.GetComponent<Renderer>().bounds, danh = matBeDanh.GetComponent<Renderer>().bounds;
         float vach = (lang.min.x + danh.max.x) * 0.5f, z = lang.min.z + 0.12f;      // vách gạch giữa hai bể
@@ -162,6 +304,26 @@ public class PhoiDat : MonoBehaviour
         matBeLang.gameObject.SetActive(false);                          // nước rút hết, chỉ còn đất
         Destroy(nuoc.gameObject);
         Destroy(ong.gameObject);
+    }
+
+    /// <summary>Bơm bằng vòi có sẵn: nước bể lắng rút xuống, nước trong chảy ra đầu vòi xả vào bể đánh.</summary>
+    IEnumerator BomQuaVoi()
+    {
+        // đặt tên "OngBom" để script âm thanh (AmThanh.cs) nhận ra là đang bơm và phát tiếng máy bơm
+        LineRenderer nuoc = TaoOng("OngBom", 0.03f, mauNuocTrong);
+        nuoc.positionCount = 2;
+        float tu = matBeLang.position.y;
+        for (float t = 0f; t < 1f; t += Time.deltaTime / 4f)
+        {
+            DatCao(matBeLang, Mathf.Lerp(tu, LopDatLang - 0.02f, t));
+            matBeDanh.position += Vector3.up * (0.03f * Time.deltaTime / 4f);       // bể đánh đầy thêm 3 cm
+            nuoc.SetPosition(0, diemXa);
+            nuoc.SetPosition(1, Vector3.Lerp(diemXa, new Vector3(diemXa.x, matBeDanh.position.y, diemXa.z), t * 12f));
+            yield return null;
+        }
+        matBeLang.gameObject.SetActive(false);                          // nước rút hết, chỉ còn đất
+        Destroy(nuoc.gameObject);
+        camVoi.enabled = true;                                          // bơm xong: muốn thì cầm vòi ra cất, không bắt buộc
     }
 
     void TaoLopDatLang()

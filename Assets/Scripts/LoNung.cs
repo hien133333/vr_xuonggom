@@ -210,7 +210,7 @@ public class LoNung : MonoBehaviour
     public void DuaBinhVaoLo()
     {
         if (trangThai == TrangThai.ChuaMo || trangThai == TrangThai.DangNung || choDatBinh == null) return;
-        if (!CuaMo) { BaoTam("Mở cửa lò trước (phím 7)"); return; }
+        if (!CuaMo) { BaoTam(ThietBi.HienPhim ? "Mở cửa lò trước (phím 7)" : "Mở cửa lò trước"); return; }
         var panel = FindAnyObjectByType<ClayFinishPanel>();
         var binh = panel != null && panel.clay != null ? panel.clay.GetComponent<XRGrabInteractable>() : null;
         if (binh == null) { BaoTam("Không tìm thấy bình"); return; }
